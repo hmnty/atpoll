@@ -4,7 +4,7 @@ An open standard for polls and surveys on [atproto](https://atproto.com),
 from a one-question poll to a multi-page survey with branching, photos and
 video.
 
-Docs: [atpoll.space](https://atpoll.space) (coming soon).
+Docs: [atpoll.space](https://atpoll.space).
 
 **Status: draft.** The lexicons aren't published yet and may still change.
 
@@ -40,11 +40,21 @@ apps can add their own.
 Apps build the engine into themselves; there's no hosted service.
 [Zeens](https://zeens.app) is the first app to implement it.
 
+| Package | What |
+|---|---|
+| `@atpoll/lexicons` | Record types, and the one implementation of the standard's rules: response keys, survey checks, logic, answer validity, counting. Use it in clients too, so they agree with the engine. |
+| `@atpoll/engine` | The engine as a library: indexing, counting, who may answer, audiences, `checkAccess` for ballot spaces, and reading ballots. Storage and the record feed are the app's: implement `Store` over your database and pass firehose events to `ingest`. |
+| `@atpoll/svelte` | Svelte 5 components: the poll card and the locked-poll notice, themed through CSS custom properties. |
+
+The packages aren't published to npm yet.
+
 ## Working on it
 
 ```sh
 npm install
-npm run check   # validates the lexicons and every example
+npm run check   # validates the lexicons and examples, type-checks every package
+npm test        # the rules, the engine and the components
+npm run build   # builds the packages into packages/*/dist
 npm run site    # builds atpoll.space into site/dist
 ```
 

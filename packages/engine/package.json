@@ -1,0 +1,21 @@
+{
+  "name": "@atpoll/engine",
+  "version": "0.1.0",
+  "description": "The atpoll engine as a library: indexing, counting, access checks and ballot syncing, with storage and the record feed left to the app",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "dependencies": {
+    "@atpoll/lexicons": "0.1.0",
+    "@atproto/crypto": "^0.5.9",
+    "@atproto/lex-data": "^0.1.12",
+    "@atproto/lexicon": "^0.7.24",
+    "@atproto/space": "^0.1.1"
+  }
+}
