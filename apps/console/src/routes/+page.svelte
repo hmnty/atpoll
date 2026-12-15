@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state'
   let { data, form } = $props()
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '')
 </script>
@@ -11,7 +12,7 @@
     <form method="POST" action="?/signin" class="card signin">
       <input class="field" name="handle" placeholder="you.bsky.social" autocomplete="username" value={form?.handle ?? ''} />
       <button class="btn">Sign in</button>
-      {#if form?.error}<p class="error">{form.error}</p>{/if}
+      {#if form?.error}<p class="error">{form.error}</p>{:else if page.url.searchParams.get('signin') === 'failed'}<p class="error">Sign-in didn’t finish. Try again.</p>{/if}
       <p class="muted">The console asks to write polls and votes to your account, nothing else.</p>
     </form>
   {:else}
