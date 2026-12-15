@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { defs, responseKey, simplePoll, type Survey } from '@atpoll/lexicons'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { Engine, MemoryStore, reportCsv, type SpaceReader } from '../src/index.js'
+import { type BallotMembers, Engine, MemoryStore, reportCsv, type SpaceReader, tidTime } from '../src/index.js'
 
 const poll: Survey = JSON.parse(readFileSync(new URL('../../../examples/poll.json', import.meta.url), 'utf8'))
 
@@ -235,6 +235,60 @@ describe('private surveys', () => {
     writers.clear()
     expect(await engine.syncBallot(SURVEY, reader)).toEqual({ read: 0, withdrawn: 1 })
     expect(await counts()).toBe('a:0 b:0 c:0')
+  })
+
+  it('counts a ballot answer by when the owner’s PDS recorded it, not when the engine read it', async () => {
+    const reader = (writtenAt: string): SpaceReader => ({
+      listWriters: async () => [{ repo: 'did:plc:voter', removed: false, writtenAt }],
+      getResponse: async () => ({ cid: 'bafyreiontime', record: responseRecord(['a']) }),
+    })
+    // Read an hour after the poll closed, but written while it was open: it counts.
+    const closes = Date.parse(poll.settings!.closesAt!)
+    clock = new Date(closes + 3_600_000)
+    await engine.syncBallot(SURVEY, reader(new Date(closes - 60_000).toISOString()))
+    expect(await counts()).toBe('a:1 b:0 c:0')
+  })
+
+  it('a late ballot answer is recorded but not counted', async () => {
+    const closes = Date.parse(poll.settings!.closesAt!)
+    clock = new Date(closes + 3_600_000)
+    const reader: SpaceReader = {
+      listWriters: async () => [{ repo: 'did:plc:voter', removed: false, writtenAt: new Date(closes + 60_000).toISOString() }],
+      getResponse: async () => ({ cid: 'bafyreilate', record: responseRecord(['b']) }),
+    }
+    expect((await engine.syncBallot(SURVEY, reader)).read).toBe(1)
+    expect(await counts()).toBe('a:0 b:0 c:0')
+  })
+
+  it('keeps a ballot’s member list to the chosen people, only for its owner', async () => {
+    const list = new Map<string, boolean>([['did:plc:gone', true]])
+    const calls: string[] = []
+    const members: BallotMembers = {
+      list: async () => [...list].map(([did, write]) => ({ did, write })),
+      put: async (_s, ms) => {
+        calls.push(`put ${ms.length}`)
+        for (const m of ms) list.set(m.did, m.write)
+      },
+      remove: async (_s, dids) => {
+        calls.push(`remove ${dids.length}`)
+        for (const d of dids) list.delete(d)
+      },
+    }
+    expect(await engine.syncMembers(SURVEY, OWNER, members)).toEqual({ added: 1, removed: 1 })
+    expect([...list.keys()]).toEqual(['did:plc:voter'])
+    // Nothing to do the second time.
+    expect(await engine.syncMembers(SURVEY, OWNER, members)).toEqual({ added: 0, removed: 0 })
+    // A long list goes 100 at a time.
+    await engine.setAccess(SURVEY, OWNER, { dids: Array.from({ length: 150 }, (_, i) => `did:plc:p${i}`), audiences: [] })
+    calls.length = 0
+    await engine.syncMembers(SURVEY, OWNER, members)
+    expect(calls).toEqual(['put 100', 'put 50', 'remove 1'])
+    await expect(engine.syncMembers(SURVEY, 'did:plc:voter', members)).rejects.toThrow('owner')
+  })
+
+  it('reads the time in a revision', () => {
+    expect(tidTime('3n4pivsiqyx27')?.slice(0, 13)).toBe('2026-12-15T12')
+    expect(tidTime('not-a-tid')).toBeUndefined()
   })
 })
 

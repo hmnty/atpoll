@@ -10,10 +10,13 @@
   let input = $state<SimplePollInput>()
   let survey = $state<Survey>({ $type: NSID.survey, kind: 'survey', title: '', pages: [{ id: 'p1', items: [] }], createdAt: '' })
   let people = $state<Person[]>([])
+  let chosenAudiences = $state<string[]>([])
   let problem = $state<string | null>(null)
   let busy = $state(false)
   let error = $state('')
   const mediaSrc = $derived(mediaFrom(data.viewer?.did ?? ''))
+
+  const chosen = () => ({ dids: people.map((p) => p.did), audiences: chosenAudiences })
 
   async function send() {
     if (problem || busy) return
@@ -22,8 +25,8 @@
     try {
       const { path } =
         kind === 'poll'
-          ? await post<{ path: string }>('/api/polls', { input }, 'We couldn’t post the poll.')
-          : await post<{ path: string }>('/api/surveys', { survey: $state.snapshot(survey) }, 'We couldn’t post the survey.')
+          ? await post<{ path: string }>('/api/polls', { input, ...chosen() }, 'We couldn’t post the poll.')
+          : await post<{ path: string }>('/api/surveys', { survey: $state.snapshot(survey), ...chosen() }, 'We couldn’t post the survey.')
       await goto(path)
     } catch (e) {
       error = (e as Error).message
@@ -40,9 +43,9 @@
   <Pills options={[{ value: 'poll', label: 'Poll' }, { value: 'survey', label: 'Survey' }]} label="Make a" bind:value={kind} />
   <p class="muted lead">{kind === 'poll' ? 'One question, answered in a tap.' : 'Pages of questions of any kind, with logic.'}</p>
   {#if kind === 'poll'}
-    <div class="card"><PollEditor bind:input bind:people bind:problem {suggest} /></div>
+    <div class="card"><PollEditor bind:input bind:people bind:chosenAudiences bind:problem {suggest} audiences={data.audiences} /></div>
   {:else}
-    <SurveyBuilder bind:survey bind:problem bind:people {suggest} onupload={upload} {mediaSrc} />
+    <SurveyBuilder bind:survey bind:problem bind:people bind:chosenAudiences {suggest} audiences={data.audiences} onupload={upload} {mediaSrc} />
   {/if}
   <div class="actions">
     <a class="btn ghost" href="/">Cancel</a>

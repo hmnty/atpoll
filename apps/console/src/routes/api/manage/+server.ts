@@ -2,6 +2,7 @@ import { error, json } from '@sveltejs/kit'
 import { NSID, type Survey } from '@atpoll/lexicons'
 import { engine } from '$lib/server/db.js'
 import { write } from '$lib/server/repo.js'
+import { pathOf, postSurvey } from '$lib/server/surveys.js'
 import type { RequestHandler } from './$types'
 
 type Action = 'close' | 'reopen' | 'duplicate' | 'publish'
@@ -35,13 +36,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     }
 
     case 'duplicate': {
-      // A fresh copy: no dates, no ballot (a private one gets its own), the same chosen people.
+      // A fresh copy: no dates, its own ballot if private, the same chosen people.
       const { closesAt: _c, opensAt: _o, ballot: _b, ...rest } = settings
       const { updatedAt: _u, ...record } = view.record
-      const copy = await write(me, NSID.survey, { ...record, settings: rest, createdAt: now } as unknown as Record<string, unknown>)
-      if (settings.access === 'invite') await engine.setAccess(copy.uri, me, await engine.getAccess(survey, me))
-      const [, , did, , key] = copy.uri.split('/')
-      return json({ href: `/p/${did}/${key}` })
+      const chosen = settings.access === 'invite' ? await engine.getAccess(survey, me) : undefined
+      return json({ href: pathOf(await postSurvey(me, { ...record, settings: rest, createdAt: now }, chosen)) })
     }
 
     case 'publish': {

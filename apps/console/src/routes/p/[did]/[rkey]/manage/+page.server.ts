@@ -1,6 +1,7 @@
 import { error, redirect } from '@sveltejs/kit'
 import { answerText, NSID, questionsOf } from '@atpoll/lexicons'
 import { EngineError } from '@atpoll/engine'
+import { viewWithBallot } from '$lib/server/ballot.js'
 import { engine } from '$lib/server/db.js'
 import { profiles } from '$lib/server/profiles.js'
 import type { PageServerLoad } from './$types'
@@ -8,7 +9,7 @@ import type { PageServerLoad } from './$types'
 export const load: PageServerLoad = async ({ params, locals }) => {
   if (!locals.viewer) redirect(303, '/')
   const uri = `at://${params.did}/${NSID.survey}/${params.rkey}`
-  const [view] = await engine.getSurveys([uri], locals.viewer.did)
+  const view = await viewWithBallot(uri, locals.viewer.did)
   if (!view) error(404, 'No such poll here.')
   const report = await engine.report(uri, locals.viewer.did).catch((e) => {
     if (e instanceof EngineError) error(403, 'Only the person who made it can see its responses.')

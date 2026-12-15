@@ -1,4 +1,5 @@
 export {
+  type BallotMembers,
   type Counted,
   Engine,
   EngineError,
@@ -11,7 +12,7 @@ export {
   type SurveyState,
   type SurveyView,
 } from './engine.js'
-export { createHttpSpaceReader, type DidInfo, type HttpSpaceReaderOptions, type SpaceReader } from './ballot.js'
+export { createHttpSpaceReader, type DidInfo, type HttpSpaceReaderOptions, type SpaceReader, tidTime } from './ballot.js'
 export {
   type AccessList,
   type Audience,

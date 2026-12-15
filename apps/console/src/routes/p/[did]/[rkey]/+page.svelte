@@ -2,7 +2,7 @@
   import { invalidateAll } from '$app/navigation'
   import { page } from '$app/state'
   import { type Answer, defs, isSimplePoll } from '@atpoll/lexicons'
-  import { Poll, Results, Survey } from '@atpoll/svelte'
+  import { LockedPoll, Poll, Results, Survey } from '@atpoll/svelte'
   import { mediaFrom, post, upload } from '$lib/api.js'
 
   let { data } = $props()
@@ -32,13 +32,15 @@
 <main>
   <a href="/" class="muted">← Your polls</a>
   <div class="poll">
-    {#if simple}
+    {#if data.locked}
+      <LockedPoll message={data.viewer ? 'This poll is for chosen people.' : 'This poll is for chosen people. Sign in if you’re one of them.'} />
+    {:else if simple}
       <Poll view={data.view} {onvote} signedOut={!data.viewer} href="/" />
     {:else}
       <Survey view={data.view} onsave={respond} onupload={upload} {mediaSrc} signedOut={!data.viewer} href="/" />
     {/if}
   </div>
-  {#if !simple && data.view.results}
+  {#if !simple && !data.locked && data.view.results}
     <div class="results card"><Results survey={data.view.record} results={data.view.results} /></div>
   {/if}
   <div class="tools">

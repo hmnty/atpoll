@@ -1,6 +1,7 @@
 import { error, json } from '@sveltejs/kit'
 import { type Answer, checkResponse, NSID, responseKey } from '@atpoll/lexicons'
 import { engine } from '$lib/server/db.js'
+import { answerInBallot, BallotError } from '$lib/server/ballot.js'
 import { write } from '$lib/server/repo.js'
 import type { RequestHandler } from './$types'
 
@@ -27,19 +28,24 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   const now = new Date().toISOString()
   const previous = view.viewer.response?.record
-  await write(
-    locals.viewer.did,
-    NSID.response,
-    {
-      $type: NSID.response,
-      survey: { uri: view.uri, cid: view.cid },
-      answers: body.answers,
-      status,
-      ...(status === 'inProgress' && body.page ? { page: body.page } : {}),
-      createdAt: previous?.createdAt ?? now,
-      ...(previous ? { updatedAt: now } : {}),
-    },
-    await responseKey(view.uri),
-  )
+  const record = {
+    $type: NSID.response,
+    survey: { uri: view.uri, cid: view.cid },
+    answers: body.answers,
+    status,
+    ...(status === 'inProgress' && body.page ? { page: body.page } : {}),
+    createdAt: previous?.createdAt ?? now,
+    ...(previous ? { updatedAt: now } : {}),
+  }
+  // A private poll's answers go in its ballot; a public one's in the person's repo.
+  const ballot = view.record.settings?.privacy === 'private' ? view.record.settings.ballot : undefined
+  if (ballot) {
+    await answerInBallot(locals.viewer.did, ballot, record).catch((e) => {
+      if (e instanceof BallotError && e.unsupported) error(400, 'Your account’s host doesn’t do private ballots yet.')
+      throw e
+    })
+  } else {
+    await write(locals.viewer.did, NSID.response, record, await responseKey(view.uri))
+  }
   return json({ ok: true })
 }

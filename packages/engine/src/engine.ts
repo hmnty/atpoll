@@ -16,6 +16,17 @@ import { jsonToLex, Lexicons } from '@atproto/lexicon'
 import type { SpaceReader } from './ballot.js'
 import type { AccessList, Audience, ResponseRow, ResponseVersion, Store, SurveyRow } from './store.js'
 
+/**
+ * A ballot's member list, through the owner's session: the app implements it
+ * with `com.atproto.memberspace.listMembers`, `putMembers` and `removeMembers`.
+ * `put` and `remove` get at most 100 at a time.
+ */
+export interface BallotMembers {
+  list(space: string): Promise<{ did: string; write: boolean }[]>
+  put(space: string, members: { did: string; read: boolean; write: boolean }[]): Promise<void>
+  remove(space: string, dids: string[]): Promise<void>
+}
+
 /** A record created, updated or deleted, from the app's firehose or a ballot sync. */
 export type RecordEvent = {
   action: 'create' | 'update' | 'delete'
@@ -27,6 +38,12 @@ export type RecordEvent = {
   record?: unknown
   /** The space the record is in, for a ballot response. */
   space?: string
+  /**
+   * For a ballot response: when the space's authority recorded the write (its
+   * `spaceRev`). Opening and closing go by this rather than when the engine read
+   * the ballot, which may be later. Never later than now.
+   */
+  seenAt?: string
 }
 
 /** What the engine asks the app about groups. */
@@ -181,9 +198,17 @@ export class Engine {
     this.counts.delete(survey)
     await this.store.addResponseVersion(
       { survey, did: event.did, uri, ...(event.space ? { space: event.space } : {}) },
-      { cid: event.cid, record, seenAt: this.now().toISOString() },
+      { cid: event.cid, record, seenAt: this.seenAt(event) },
     )
     return { indexed: true }
+  }
+
+  /** When a version counts as seen: now, or for a ballot read, when its authority recorded it. */
+  private seenAt(event: RecordEvent): string {
+    const now = this.now()
+    if (!event.space || !event.seenAt) return now.toISOString()
+    const at = Date.parse(event.seenAt)
+    return Number.isNaN(at) || at > now.getTime() ? now.toISOString() : new Date(at).toISOString()
   }
 
   private validRecord<T>(collection: string, record: unknown): T | undefined {
@@ -402,12 +427,14 @@ export class Engine {
     if (!row || !space) return { read: 0, withdrawn: 0 }
 
     const writers = await reader.listWriters(space)
+    const writtenAt = new Map(writers.map((w) => [w.repo, w.writtenAt]))
     const present = new Set(writers.filter((w) => !w.removed).map((w) => w.repo))
     let read = 0
     let withdrawn = 0
     for (const repo of present) {
       const found = await reader.getResponse(space, repo)
-      const base = { did: repo, collection: NSID.response, rkey: BALLOT_KEY, space }
+      const at = writtenAt.get(repo)
+      const base = { did: repo, collection: NSID.response, rkey: BALLOT_KEY, space, ...(at ? { seenAt: at } : {}) }
       if (found) {
         const result = await this.ingest({ ...base, action: 'update', cid: found.cid, record: found.record })
         if (result.indexed) read++
@@ -486,6 +513,31 @@ export class Engine {
     }
     this.counts.delete(survey)
     await this.store.putAccess(survey, { dids: [...new Set(access.dids)], audiences: [...new Set(access.audiences)] })
+  }
+
+  /**
+   * Bring a ballot's member list in line with who may answer, for a survey whose
+   * ballot is a memberspace: everyone chosen may write, nobody else is a member,
+   * and nobody may read (the owner is the space's authority and reads anyway).
+   * Run it after choosing people. Closing changes nothing here: a late answer is
+   * recorded but never counted, and taking people off would withdraw answers
+   * they gave in time.
+   */
+  async syncMembers(survey: string, by: string, members: BallotMembers): Promise<{ added: number; removed: number }> {
+    const [row] = await this.store.getSurveys([survey])
+    if (!row || !(await this.isOwner(row, by))) throw new EngineError('NotOwner', 'Only the survey’s owner can choose who answers')
+    const space = row.record.settings?.ballot
+    if (!space || row.record.settings?.access !== 'invite') return { added: 0, removed: 0 }
+    const want = await this.invitees(survey)
+    const have = await members.list(space)
+    const writers = new Set(have.filter((m) => m.write).map((m) => m.did))
+    const add = [...want].filter((did) => !writers.has(did))
+    const drop = have.map((m) => m.did).filter((did) => !want.has(did))
+    for (let i = 0; i < add.length; i += 100) {
+      await members.put(space, add.slice(i, i + 100).map((did) => ({ did, read: false, write: true })))
+    }
+    for (let i = 0; i < drop.length; i += 100) await members.remove(space, drop.slice(i, i + 100))
+    return { added: add.length, removed: drop.length }
   }
 
   async getAccess(survey: string, by: string): Promise<AccessList> {
