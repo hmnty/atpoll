@@ -5,3 +5,4 @@ packages/*/dist/
 packages/svelte/.svelte-kit/
 *.tsbuildinfo
 packages/lexicons/src/schemas.gen.ts
+packages/*/LICENSE

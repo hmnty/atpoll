@@ -18,8 +18,10 @@
     href?: string
     /** Shown instead of the vote button to someone signed out. */
     signedOut?: boolean
+    /** A line in place of the hidden-results note, e.g. who may vote. */
+    note?: string
   }
-  let { view, onvote, href, signedOut = false }: Props = $props()
+  let { view, onvote, href, signedOut = false, note = '' }: Props = $props()
 
   const questions = $derived(view.record.pages.flatMap((p) => p.items.filter(isQuestion)))
   const question = $derived<Question | undefined>(questions.length === 1 ? questions[0] : undefined)
@@ -133,8 +135,8 @@
     <footer>
       {#if showResults}
         <span class="meta">{total} {total === 1 ? 'vote' : 'votes'}</span>
-      {:else if hiddenNote}
-        <span class="meta">{hiddenNote}</span>
+      {:else if note || hiddenNote}
+        <span class="meta">{note || hiddenNote}</span>
       {/if}
 
       {#if failed}<span class="error" role="status">We couldn’t save your vote</span>{/if}

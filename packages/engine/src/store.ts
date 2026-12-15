@@ -62,9 +62,10 @@ export interface Store {
   getSurveyByBallot(space: string): Promise<SurveyRow | undefined>
   putSurvey(row: SurveyRow): Promise<void>
   deleteSurvey(uri: string): Promise<void>
-  /** Earlier versions of a survey, which responses name by CID. */
+  /** Every version of a survey seen, which responses name by CID. */
   putSurveyVersion(uri: string, cid: string, record: Survey): Promise<void>
-  getSurveyVersion(uri: string, cid: string): Promise<Survey | undefined>
+  /** All of a survey's versions, by CID. */
+  getSurveyVersions(uri: string): Promise<Record<string, Survey>>
 
   /**
    * Add a version to the response at `row.uri`, creating the row on its first
@@ -92,7 +93,7 @@ export interface Store {
 /** A Store in memory, for tests and trying the engine out. */
 export class MemoryStore implements Store {
   private surveys = new Map<string, SurveyRow>()
-  private surveyVersions = new Map<string, Survey>()
+  private surveyVersions = new Map<string, Record<string, Survey>>()
   private responses = new Map<string, ResponseRow>()
   private access = new Map<string, AccessList>()
   private audiences = new Map<string, Audience>()
@@ -110,10 +111,10 @@ export class MemoryStore implements Store {
     this.surveys.delete(uri)
   }
   async putSurveyVersion(uri: string, cid: string, record: Survey) {
-    this.surveyVersions.set(`${uri} ${cid}`, record)
+    this.surveyVersions.set(uri, { ...this.surveyVersions.get(uri), [cid]: record })
   }
-  async getSurveyVersion(uri: string, cid: string) {
-    return this.surveyVersions.get(`${uri} ${cid}`)
+  async getSurveyVersions(uri: string) {
+    return this.surveyVersions.get(uri) ?? {}
   }
 
   async addResponseVersion(row: Omit<ResponseRow, 'versions' | 'firstSeenAt'>, version: ResponseVersion) {
