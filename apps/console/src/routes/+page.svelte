@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state'
   let { data, form } = $props()
   const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '')
 </script>
@@ -11,13 +12,16 @@
     <form method="POST" action="?/signin" class="card signin">
       <input class="field" name="handle" placeholder="you.bsky.social" autocomplete="username" value={form?.handle ?? ''} />
       <button class="btn">Sign in</button>
-      {#if form?.error}<p class="error">{form.error}</p>{/if}
-      <p class="muted">The console asks to write polls and votes to your account, nothing else.</p>
+      {#if form?.error}<p class="error">{form.error}</p>{:else if page.url.searchParams.get('signin') === 'failed'}<p class="error">Sign-in didn’t finish. Try again.</p>{/if}
+      <p class="muted">The console asks to write polls, answers and the files people attach to your account, nothing else.</p>
     </form>
   {:else}
     <div class="top">
       <h1>Your polls</h1>
-      <a class="btn" href="/new">New poll</a>
+      <div class="links">
+        <a class="btn ghost" href="/audiences">Audiences</a>
+        <a class="btn" href="/new">New poll</a>
+      </div>
     </div>
     {#if data.polls.length}
       <ul class="polls">
@@ -45,6 +49,7 @@
   .signin { display: grid; gap: 0.75rem; }
   .signin .btn { justify-self: start; }
   .top { display: flex; align-items: center; justify-content: space-between; }
+  .links { display: flex; gap: 0.5rem; }
   .polls { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
   .polls a { display: grid; gap: 0.25rem; color: inherit; text-decoration: none; }
   .polls a:hover { border-color: var(--c-text-muted); }

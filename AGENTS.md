@@ -61,6 +61,12 @@ that uses the packages counts the same way. When a rule in
 
 Run `npm run check`, `npm test` and `npm run site`. All must pass.
 
+- Components are tested two ways: `*.test.ts` renders on the server;
+  `*.svelte.test.ts` (with `// @vitest-environment happy-dom`) mounts and
+  clicks through. Anything interactive gets the second kind. happy-dom
+  doesn't match `option:checked`, so a select bound with `bind:value` can't
+  be driven there: use `value` and `onchange`.
+
 - A lexicon change needs no doc change for its reference page, but check
   that `site/pages/standard.md` still describes the rules correctly.
 - The standard's code samples must run. The response-key test vector in

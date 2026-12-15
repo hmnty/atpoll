@@ -23,3 +23,6 @@ export type Person = {
   /** A short word beside them in suggestions, e.g. "Member". */
   note?: string
 }
+
+/** A saved audience the poll's maker can choose. `size` is how many people it holds, if known. */
+export type AudienceChoice = { id: string; name: string; size?: number }

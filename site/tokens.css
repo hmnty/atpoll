@@ -13,8 +13,12 @@
 	--c-text-secondary: rgb(213 214 218);
 	--c-text-muted: rgb(165 166 173);
 	/* --c-brand is a fill behind white text; --c-brand-text is for links. */
-	--c-brand: rgb(77 75 209);
+	--c-brand-rgb: 77 75 209;
+	--c-brand: rgb(var(--c-brand-rgb));
+	--c-brand-contrast: #ffffff;
 	--c-brand-text: rgb(167 175 255);
+	--c-danger-rgb: 255 95 74;
+	--c-danger: rgb(var(--c-danger-rgb));
 	--c-code-bg: rgb(25 26 35);
 	--c-surface-hover: rgb(54 55 64);
 	--c-input-border: #464850;
@@ -35,8 +39,8 @@
 		--c-text-primary: rgb(15 15 15);
 		--c-text-secondary: rgb(68 68 68);
 		--c-text-muted: rgb(102 102 102);
-		--c-brand: rgb(77 75 209);
 		--c-brand-text: rgb(77 75 209);
+		--c-danger-rgb: 198 42 18;
 		--c-code-bg: rgb(236 236 236);
 		--c-surface-hover: rgb(239 239 239);
 		--c-input-border: #c8c8c8;

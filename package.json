@@ -17,12 +17,14 @@
     "build": "npm run -s gen && tsc -b packages/lexicons packages/engine && npm -w @atpoll/svelte run build",
     "site": "node scripts/build-site.js",
     "release": "npm run check && npm test && npm run build && for d in lexicons engine svelte; do cp LICENSE packages/$d/; done && npm publish --workspaces",
-    "console": "npm run build && npm -w @atpoll/console run dev"
+    "console": "npm run build && npm -w @atpoll/console run dev",
+    "publish-lexicons": "npm run check && node scripts/publish-lexicons.js"
   },
   "devDependencies": {
     "@atproto/lexicon": "^0.7.24",
     "@electric-sql/pglite": "^0.6.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "happy-dom": "^21.0.4",
     "marked": "^18.4.2",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"

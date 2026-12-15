@@ -1,4 +1,5 @@
 import {
+  type Answer,
   BALLOT_KEY,
   checkResponse,
   checkSurvey,
@@ -26,6 +27,12 @@ export type RecordEvent = {
   record?: unknown
   /** The space the record is in, for a ballot response. */
   space?: string
+  /**
+   * For a ballot response: when the space's authority recorded the write (its
+   * `spaceRev`). Opening and closing go by this rather than when the engine read
+   * the ballot, which may be later. Never later than now.
+   */
+  seenAt?: string
 }
 
 /** What the engine asks the app about groups. */
@@ -71,6 +78,37 @@ export type SurveyView = {
 }
 
 export type IngestResult = { indexed: boolean; reason?: string }
+
+/** One person's response, as the owner reads it. */
+export type ReportRow = {
+  did: string
+  uri: string
+  status: 'inProgress' | 'complete' | 'disqualified'
+  /** In the results: complete, valid, in time, from someone allowed. */
+  counted: boolean
+  /** Their latest answers. */
+  answers: Answer[]
+  /** The page a draft stopped on. */
+  page?: string
+  startedAt: string
+  updatedAt: string
+  /** When a version first came in complete or disqualified. */
+  finishedAt?: string
+}
+
+export type Report = {
+  /** Newest first. */
+  rows: ReportRow[]
+  /** Counted in the results. */
+  total: number
+  complete: number
+  disqualified: number
+  inProgress: number
+  /** Drafts by the page they stopped on, in page order. */
+  stoppedOn: { page: string; count: number }[]
+  /** From the first draft to finishing, for people who saved a draft first. */
+  medianSeconds?: number
+}
 
 const lexicons = new Lexicons([...schemas, ...outsideSchemas] as never[])
 
@@ -138,20 +176,38 @@ export class Engine {
     if (!record || !event.cid) return { indexed: false, reason: 'invalid response record' }
     const survey = record.survey.uri
 
+    let respondent = event.did
     if (event.space) {
       const ballot = await this.store.getSurveyByBallot(event.space)
       if (ballot?.uri !== survey) return { indexed: false, reason: 'response is not for this ballot’s survey' }
-      if (event.rkey !== BALLOT_KEY) return { indexed: false, reason: `a ballot response’s key is "${BALLOT_KEY}"` }
+      if (record.respondent) {
+        // Recorded by the ballot's authority for someone, in its own repo.
+        if (event.did !== authorityOf(event.space)) return { indexed: false, reason: 'only the ballot’s authority records answers for others' }
+        if (event.rkey !== record.respondent) return { indexed: false, reason: 'a recorded answer’s key is its respondent’s DID' }
+        respondent = record.respondent
+      } else if (event.rkey !== BALLOT_KEY) {
+        return { indexed: false, reason: `a ballot response’s key is "${BALLOT_KEY}"` }
+      }
+    } else if (record.respondent) {
+      return { indexed: false, reason: 'only a ballot holds answers recorded for others' }
     } else if (event.rkey !== (await responseKey(survey))) {
       return { indexed: false, reason: 'a public response’s key is fixed by its survey' }
     }
 
     this.counts.delete(survey)
     await this.store.addResponseVersion(
-      { survey, did: event.did, uri, ...(event.space ? { space: event.space } : {}) },
-      { cid: event.cid, record, seenAt: this.now().toISOString() },
+      { survey, did: respondent, uri, ...(event.space ? { space: event.space } : {}) },
+      { cid: event.cid, record, seenAt: this.seenAt(event) },
     )
     return { indexed: true }
+  }
+
+  /** When a version counts as seen: now, or for a ballot read, when its authority recorded it. */
+  private seenAt(event: RecordEvent): string {
+    const now = this.now()
+    if (!event.space || !event.seenAt) return now.toISOString()
+    const at = Date.parse(event.seenAt)
+    return Number.isNaN(at) || at > now.getTime() ? now.toISOString() : new Date(at).toISOString()
   }
 
   private validRecord<T>(collection: string, record: unknown): T | undefined {
@@ -370,12 +426,14 @@ export class Engine {
     if (!row || !space) return { read: 0, withdrawn: 0 }
 
     const writers = await reader.listWriters(space)
+    const writtenAt = new Map(writers.map((w) => [w.repo, w.writtenAt]))
     const present = new Set(writers.filter((w) => !w.removed).map((w) => w.repo))
     let read = 0
     let withdrawn = 0
     for (const repo of present) {
       const found = await reader.getResponse(space, repo)
-      const base = { did: repo, collection: NSID.response, rkey: BALLOT_KEY, space }
+      const at = writtenAt.get(repo)
+      const base = { did: repo, collection: NSID.response, rkey: BALLOT_KEY, space, ...(at ? { seenAt: at } : {}) }
       if (found) {
         const result = await this.ingest({ ...base, action: 'update', cid: found.cid, record: found.record })
         if (result.indexed) read++
@@ -384,12 +442,63 @@ export class Engine {
       }
     }
     for (const response of await this.store.listResponses(survey)) {
-      if (response.space !== space || present.has(response.did)) continue
+      // Answers the authority recorded aren't in their respondents' repos.
+      if (response.space !== space || present.has(response.did) || !response.uri.startsWith(`${space}/${response.did}/`)) continue
       await this.store.deleteResponse(response.uri)
       withdrawn++
     }
     this.counts.delete(survey)
     return { read, withdrawn }
+  }
+
+  // ---------------------------------------------------------------- the owner's report
+
+  /**
+   * Every response to a survey, for its owner: each person's latest answers
+   * and where they got to, whether they count, and how far people get. Drafts
+   * and disqualified responses are here; they never count.
+   */
+  async report(survey: string, by: string): Promise<Report> {
+    const [row] = await this.store.getSurveys([survey])
+    if (!row || !(await this.isOwner(row, by))) throw new EngineError('NotOwner', 'Only the survey’s owner can read its responses')
+    const [responses, counted] = await Promise.all([this.store.listResponses(survey), this.count(row)])
+    const rows: ReportRow[] = []
+    for (const response of responses) {
+      if (!this.inPlace(row, response) || !response.versions.length) continue
+      const versions = [...response.versions].sort((a, b) => a.seenAt.localeCompare(b.seenAt))
+      const latest = versions.at(-1)!
+      const finished = versions.find((v) => v.record.status !== 'inProgress')
+      const status = latest.record.status as ReportRow['status']
+      rows.push({
+        did: response.did,
+        uri: response.uri,
+        status,
+        counted: counted.respondents.has(response.did),
+        answers: latest.record.answers,
+        ...(status === 'inProgress' && latest.record.page ? { page: latest.record.page } : {}),
+        startedAt: response.firstSeenAt,
+        updatedAt: latest.seenAt,
+        ...(finished ? { finishedAt: finished.seenAt } : {}),
+      })
+    }
+    rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+
+    const stopped = new Map<string, number>()
+    for (const r of rows) if (r.status === 'inProgress') stopped.set(r.page ?? '', (stopped.get(r.page ?? '') ?? 0) + 1)
+    // Time to finish only means something when a draft came first.
+    const took = rows
+      .filter((r) => r.finishedAt && r.finishedAt > r.startedAt)
+      .map((r) => (Date.parse(r.finishedAt!) - Date.parse(r.startedAt)) / 1000)
+      .sort((a, b) => a - b)
+    return {
+      rows,
+      total: counted.total,
+      complete: rows.filter((r) => r.status === 'complete').length,
+      disqualified: rows.filter((r) => r.status === 'disqualified').length,
+      inProgress: rows.filter((r) => r.status === 'inProgress').length,
+      stoppedOn: row.record.pages.filter((p) => stopped.has(p.id)).map((p) => ({ page: p.id, count: stopped.get(p.id)! })),
+      ...(took.length ? { medianSeconds: took[Math.floor(took.length / 2)]! } : {}),
+    }
   }
 
   // ---------------------------------------------------------------- who can answer
@@ -461,3 +570,6 @@ export class EngineError extends Error {
     super(message)
   }
 }
+
+/** The DID that holds a space: the first part of `at:space/<authority>/<type>/<key>`. */
+const authorityOf = (space: string) => space.replace(/^at:space\//, '').split('/')[0]

@@ -1,5 +1,6 @@
 import { render } from 'svelte/server'
 import { describe, expect, it } from 'vitest'
+import AudiencePicker from '../src/lib/AudiencePicker.svelte'
 import PeoplePicker from '../src/lib/PeoplePicker.svelte'
 import Pills from '../src/lib/Pills.svelte'
 import PollEditor from '../src/lib/PollEditor.svelte'
@@ -56,5 +57,22 @@ describe('PeoplePicker', () => {
     expect(out).toContain('Ada')
     expect(out).toContain('aria-label="Remove Ada"')
     expect(out).toContain('role="combobox"')
+  })
+})
+
+describe('AudiencePicker', () => {
+  it('toggles saved audiences, with how many each holds', () => {
+    const out = render(AudiencePicker, {
+      props: { audiences: [{ id: 'x', name: 'Club', size: 12 }, { id: 'y', name: 'Judges' }], chosen: ['x'] },
+    }).body
+    expect(out).toMatch(/aria-pressed="true"[^>]*>Club<!--[^>]*--><span class="size[^"]*">12</)
+    expect(out).toMatch(/aria-pressed="false"[^>]*>Judges/)
+  })
+
+  it('shows in the editor beside chosen people', () => {
+    const input = { question: 'Q', options: ['a', 'b'], access: 'invite' as const }
+    const out = render(PollEditor, { props: { input, suggest, audiences: [{ id: 'x', name: 'Club' }] } }).body
+    expect(out).toContain('>Club')
+    expect(out).toContain('Add people by handle')
   })
 })

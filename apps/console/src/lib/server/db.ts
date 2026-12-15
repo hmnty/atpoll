@@ -4,11 +4,24 @@
  * Postgres storage an app would use on a real server.
  */
 import { mkdirSync } from 'node:fs'
+import { building } from '$app/environment'
 import { Engine, ensureTables, postgresStore } from '@atpoll/engine'
 import { PGlite } from '@electric-sql/pglite'
 
-mkdirSync('.data', { recursive: true })
-const db = new PGlite('.data/pglite')
+/**
+ * One database per process. PGlite damages its folder if two open it at once,
+ * or if the process ends without closing it, so: a build never opens it (it
+ * gets an empty one in memory); the dev server's reloads of this module reuse
+ * the one already open; and stopping the server closes it first.
+ */
+const open = (globalThis as { consoleDb?: PGlite }).consoleDb
+const db = open ?? (building ? new PGlite() : (mkdirSync('.data', { recursive: true }), new PGlite('.data/pglite')))
+if (!open && !building) {
+  ;(globalThis as { consoleDb?: PGlite }).consoleDb = db
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(signal, () => void db.close().finally(() => process.exit(0)))
+  }
+}
 
 /** Resolves once the tables exist. */
 export const ready = (async () => {

@@ -12,8 +12,11 @@ import {
 
 /** Reads a ballot space as its owner. */
 export interface SpaceReader {
-  /** The repos in the space's writer set; `removed` for those taken out of it. */
-  listWriters(space: string): Promise<{ repo: string; removed: boolean }[]>
+  /**
+   * The repos in the space's writer set; `removed` for those taken out of it.
+   * `writtenAt` is when the authority recorded a writer's latest write.
+   */
+  listWriters(space: string): Promise<{ repo: string; removed: boolean; writtenAt?: string }[]>
   /** One writer's response in the space, or undefined if they have none. */
   getResponse(space: string, repo: string): Promise<{ cid: string; record: unknown } | undefined>
 }
@@ -87,7 +90,7 @@ export function createHttpSpaceReader(opts: HttpSpaceReaderOptions): SpaceReader
     async listWriters(space) {
       const authority = authorityOf(space)
       const { pds } = await resolveDid(authority)
-      const out: { repo: string; removed: boolean }[] = []
+      const out: { repo: string; removed: boolean; writtenAt?: string }[] = []
       let cursor: string | undefined
       do {
         const url = new URL('/xrpc/com.atproto.space.listWriters', pds)
@@ -95,10 +98,14 @@ export function createHttpSpaceReader(opts: HttpSpaceReaderOptions): SpaceReader
         url.searchParams.set('limit', '100')
         if (cursor) url.searchParams.set('cursor', cursor)
         const res = await doFetch(url, { headers: await signed(space, authority) })
-        const body = (await res.json()) as { repos?: { $type?: string; repo: string }[]; cursor?: string; error?: string }
+        const body = (await res.json()) as { repos?: { $type?: string; repo: string; spaceRev?: string }[]; cursor?: string; error?: string }
         if (!res.ok) throw new Error(`listWriters: ${body.error ?? res.status}`)
         const page = body.repos ?? []
-        for (const r of page) out.push({ repo: r.repo, removed: Boolean(r.$type?.endsWith('#repoRemoved')) })
+        for (const r of page) {
+          const removed = Boolean(r.$type?.endsWith('#repoRemoved'))
+          const at = r.spaceRev ? tidTime(r.spaceRev) : undefined
+          out.push({ repo: r.repo, removed, ...(at && !removed ? { writtenAt: at } : {}) })
+        }
         cursor = page.length ? body.cursor : undefined
       } while (cursor)
       return out
@@ -140,4 +147,14 @@ async function resolveDidDefault(did: string, doFetch: typeof fetch): Promise<Di
   if (!pds) throw new Error(`${did} has no PDS`)
   const kem = doc.verificationMethod?.find((v) => v.id.endsWith('#atproto_kem'))?.publicKeyMultibase
   return { pds, ...(kem ? { kemKey: `did:key:${kem}` } : {}) }
+}
+
+const TID_CHARS = '234567abcdefghijklmnopqrstuvwxyz'
+
+/** The time in a TID (a record or space revision), or undefined if it isn't one. */
+export function tidTime(tid: string): string | undefined {
+  if (!/^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/.test(tid)) return undefined
+  let n = 0n
+  for (const c of tid) n = n * 32n + BigInt(TID_CHARS.indexOf(c))
+  return new Date(Number(n >> 10n) / 1000).toISOString()
 }

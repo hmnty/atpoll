@@ -1,6 +1,6 @@
 /**
- * Writing polls and votes to the signed-in person's own repo, then taking the
- * record straight into the engine, so the page shows it at once. The firehose
+ * Writing polls, answers and results to the signed-in person's own repo, then
+ * taking a poll or answer straight into the engine, so the page shows it at once. The firehose
  * brings the same record a moment later; taking it in twice is harmless.
  */
 import { NSID } from '@atpoll/lexicons'
@@ -20,6 +20,8 @@ export async function write(did: string, collection: string, record: Record<stri
   })
   if (!res.ok) throw new Error(`${method} failed: ${res.status} ${(await res.text()).slice(0, 200)}`)
   const written = (await res.json()) as Written
+  // Published results are for other apps; the engine counts for itself.
+  if (collection === NSID.results) return written
   const taken = await engine.ingest({ action: 'update', did, collection, rkey: written.uri.split('/').at(-1)!, cid: written.cid, record })
   if (!taken.indexed) throw new Error(collection === NSID.survey ? `That poll doesn’t fit the standard: ${taken.reason}` : `That vote doesn’t fit this poll: ${taken.reason}`)
   return written

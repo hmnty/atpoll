@@ -44,6 +44,7 @@
     "@atpoll/lexicons": "0.1.0"
   },
   "devDependencies": {
+    "@atpoll/engine": "^0.1.0",
     "@sveltejs/package": "^2.3.0",
     "svelte": "^5.20.0",
     "svelte-check": "^4.1.0"

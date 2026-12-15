@@ -36,24 +36,34 @@ tried, and the reference for an app building them in.
 ## 3. The console (`apps/console`)
 
 - Sign in with atproto (a loopback OAuth client, for local use).
-- **My polls:** the polls you made, open and ended.
-- **New poll:** the editor, writing the survey to your repo.
-- **A poll's page:** the poll card, results, its link, close it, and who
-  can vote (edit the chosen people while it's open).
+- **My polls:** the polls and surveys you made, open and ended.
+- **New:** a poll (the editor) or a survey (the builder), written to your
+  repo; **Edit** makes a new version, keeping every ID.
+- **A poll's page:** the poll card, or the survey form for anything more;
+  its results, its link.
+- **Responses** (owner): results for every question type, each response
+  with a filter, drafts by the page they stopped on, the typical time to
+  finish; end, reopen, duplicate, publish results; CSV and JSON export.
+- **Audiences:** saved sets of people, added by handle or from a Bluesky
+  list; an invite poll's people and audiences, editable while it's open.
 
-## 4. Private ballots
+## 4. Surveys (`@atpoll/svelte`)
+
+- **`Survey` and `QuestionField`:** answering page by page, every question
+  type, conditions and branches, drafts that resume where they stopped.
+- **`Results`:** bars, ranks with their winner, scale averages, grids, and
+  written answers for the owner.
+- **`SurveyBuilder`:** pages, every question type, paragraphs and images,
+  reordering, logic as sentences (`ConditionEditor`), settings as pills and
+  switches, and a preview. `builderProblem` says what stops it posting.
+- **`AudiencePicker`, `Switch`, `ImagePicker`:** shared by the editors.
+
+## 5. Private ballots
 
 Needs the lexicons published from the `atpoll.space` account first.
 
-- **Chosen people vote by private ballot:** answers go to the poll's ballot
-  space, with the poll's owner (or, in an app with groups, the group) as
-  authority. Nobody else on the list reads anyone's answer. The list stays
-  private.
+- **Chosen people answer by private ballot:** answers go to the poll's
+  ballot space, with the poll's owner (or, in an app with groups, the
+  group) as authority. Nobody else on the list reads anyone's answer. The
+  list stays private.
 - **The locked notice** for everyone else.
-
-## 5. Later
-
-- **Audiences:** saved, reusable sets of people, managed in the console.
-- **Results:** the responses table, one response, filter, CSV and JSON
-  export.
-- **The builder:** multi-page surveys, more question types, logic.

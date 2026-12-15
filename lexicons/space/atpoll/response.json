@@ -1,12 +1,12 @@
 {
   "lexicon": 1,
   "id": "space.atpoll.response",
-  "description": "One person's answers to a survey, in their own repo. It belongs to them: deleting it withdraws the answers.",
+  "description": "One person's answers to a survey: in their own repo, which they own, so deleting it withdraws the answers; or recorded for them by the owner of the survey's ballot space.",
   "defs": {
     "main": {
       "type": "record",
       "key": "any",
-      "description": "One per person and survey, which its key ensures. In the survey's ballot space, the key is 'self'. In a public repo, it's the survey's key: the lowercase base32 (RFC 4648, no padding) of the first 16 bytes of the SHA-256 of the survey's at-uri. Answering again overwrites it. Engines ignore a response under any other key.",
+      "description": "One per person and survey, which its key ensures. In a public repo, the key is the survey's key: the lowercase base32 (RFC 4648, no padding) of the first 16 bytes of the SHA-256 of the survey's at-uri. In the survey's ballot space, in the respondent's own repo, the key is 'self'. Recorded by the ballot's authority in its own repo, the key is the respondent's DID and 'respondent' names them. Answering again overwrites it. Engines ignore a response under any other key.",
       "record": {
         "type": "object",
         "required": ["survey", "answers", "status", "createdAt"],
@@ -15,6 +15,11 @@
             "type": "ref",
             "ref": "com.atproto.repo.strongRef",
             "description": "The survey, at the version that was answered."
+          },
+          "respondent": {
+            "type": "string",
+            "format": "did",
+            "description": "Who answered, when the ballot's authority recorded the answer for them. Absent from a response in the respondent's own repo, whose repo says who answered."
           },
           "answers": {
             "type": "array",

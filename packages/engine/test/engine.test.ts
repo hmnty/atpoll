@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { defs, responseKey, simplePoll, type Survey } from '@atpoll/lexicons'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { Engine, MemoryStore, type SpaceReader } from '../src/index.js'
+import { Engine, MemoryStore, reportCsv, type SpaceReader, tidTime } from '../src/index.js'
 
 const poll: Survey = JSON.parse(readFileSync(new URL('../../../examples/poll.json', import.meta.url), 'utf8'))
 
@@ -236,6 +236,63 @@ describe('private surveys', () => {
     expect(await engine.syncBallot(SURVEY, reader)).toEqual({ read: 0, withdrawn: 1 })
     expect(await counts()).toBe('a:0 b:0 c:0')
   })
+
+  it('counts a ballot answer by when the owner’s PDS recorded it, not when the engine read it', async () => {
+    const reader = (writtenAt: string): SpaceReader => ({
+      listWriters: async () => [{ repo: 'did:plc:voter', removed: false, writtenAt }],
+      getResponse: async () => ({ cid: 'bafyreiontime', record: responseRecord(['a']) }),
+    })
+    // Read an hour after the poll closed, but written while it was open: it counts.
+    const closes = Date.parse(poll.settings!.closesAt!)
+    clock = new Date(closes + 3_600_000)
+    await engine.syncBallot(SURVEY, reader(new Date(closes - 60_000).toISOString()))
+    expect(await counts()).toBe('a:1 b:0 c:0')
+  })
+
+  it('a late ballot answer is recorded but not counted', async () => {
+    const closes = Date.parse(poll.settings!.closesAt!)
+    clock = new Date(closes + 3_600_000)
+    const reader: SpaceReader = {
+      listWriters: async () => [{ repo: 'did:plc:voter', removed: false, writtenAt: new Date(closes + 60_000).toISOString() }],
+      getResponse: async () => ({ cid: 'bafyreilate', record: responseRecord(['b']) }),
+    }
+    expect((await engine.syncBallot(SURVEY, reader)).read).toBe(1)
+    expect(await counts()).toBe('a:0 b:0 c:0')
+  })
+
+  it('counts an answer the ballot’s owner recorded for someone, as theirs', async () => {
+    const recorded = (by: string, rkey: string, respondent = 'did:plc:voter', space = BALLOT) =>
+      engine.ingest({
+        action: 'create',
+        did: by,
+        collection: 'space.atpoll.response',
+        rkey,
+        cid: `bafyreirec${n++}`,
+        record: { ...responseRecord(['c']), respondent },
+        space,
+      })
+    // Only the authority records for others, under the respondent's DID, and only in a ballot.
+    expect((await recorded('did:plc:stranger', 'did:plc:voter')).indexed).toBe(false)
+    expect((await recorded(OWNER, 'self')).indexed).toBe(false)
+    expect(
+      (await engine.ingest({ action: 'create', did: OWNER, collection: 'space.atpoll.response', rkey: await responseKey(SURVEY), cid: 'bafyreipub', record: { ...responseRecord(['c']), respondent: 'did:plc:voter' } })).indexed,
+    ).toBe(false)
+    expect((await recorded(OWNER, 'did:plc:voter')).indexed).toBe(true)
+    expect(await counts()).toBe('a:0 b:0 c:1')
+    const [view] = await engine.getSurveys([SURVEY], 'did:plc:voter')
+    expect(view?.viewer?.response?.record.answers).toBeDefined()
+    // Someone who wasn't chosen doesn't count, even when recorded.
+    expect((await recorded(OWNER, 'did:plc:stranger', 'did:plc:stranger')).indexed).toBe(true)
+    expect(await counts()).toBe('a:0 b:0 c:1')
+    // A ballot sync leaves recorded answers alone.
+    await engine.syncBallot(SURVEY, { listWriters: async () => [], getResponse: async () => undefined })
+    expect(await counts()).toBe('a:0 b:0 c:1')
+  })
+
+  it('reads the time in a revision', () => {
+    expect(tidTime('3n4pivsiqyx27')?.slice(0, 13)).toBe('2026-12-15T12')
+    expect(tidTime('not-a-tid')).toBeUndefined()
+  })
 })
 
 describe('a simple poll', () => {
@@ -248,5 +305,33 @@ describe('a simple poll', () => {
     expect(await engine.ingest({ action: 'create', did: 'did:plc:voter', collection: 'space.atpoll.response', rkey: key, cid: CID2, record: answer })).toMatchObject({ indexed: true })
     const [view] = await engine.getSurveys([SURVEY], OWNER)
     expect(view.results?.total).toBe(1)
+  })
+})
+
+describe('the owner’s report', () => {
+  it('lists each response, counted or not, with drafts by the page they stopped on', async () => {
+    await addSurvey({ allowResume: true })
+    await vote('did:plc:a', ['a'], { status: 'inProgress' })
+    later(4)
+    await vote('did:plc:a', ['a'])
+    await vote('did:plc:b', [], { status: 'inProgress' })
+    await vote('did:plc:c', ['nope'])
+    const report = await engine.report(SURVEY, OWNER)
+    expect(report.total).toBe(1)
+    expect(report.complete).toBe(2)
+    expect(report.inProgress).toBe(1)
+    expect(report.rows.map((r) => `${r.did.slice(8)}:${r.status}:${r.counted}`).sort()).toEqual(['a:complete:true', 'b:inProgress:false', 'c:complete:false'])
+    expect(report.medianSeconds).toBe(240)
+    await expect(engine.report(SURVEY, 'did:plc:a')).rejects.toThrow('owner')
+  })
+
+  it('writes a spreadsheet in the question’s words, with formulas kept as text', async () => {
+    await addSurvey()
+    await vote('did:plc:a', ['a'])
+    const { rows } = await engine.report(SURVEY, OWNER)
+    const csv = reportCsv(poll, rows, new Map([['did:plc:a', '=cmd()']]))
+    const [head, line] = csv.trim().split('\r\n')
+    expect(head).toBe('handle,did,status,counted,started,updated,What should we shoot next month?')
+    expect(line).toMatch(/^"'=cmd\(\)",did:plc:a,complete,yes,.*,Reflections$/)
   })
 })

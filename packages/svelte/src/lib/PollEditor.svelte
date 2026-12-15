@@ -1,15 +1,17 @@
 <!--
   Making a simple poll: the question, its answers, and pills for who can vote,
   when the results show and when it ends. The app binds `input` (what
-  `simplePoll` makes the record from), `people` (for chosen people) and
-  `problem` (a short line while it isn't ready, else null), and posts it
-  when it chooses.
+  `simplePoll` makes the record from), `people` and `chosenAudiences` (for
+  chosen people) and `problem` (a short line while it isn't ready, else
+  null), and posts it when it chooses.
 -->
 <script lang="ts">
   import { type SimplePollInput, type SimplePollLimits, simplePollProblem } from '@atpoll/lexicons'
+  import AudiencePicker from './AudiencePicker.svelte'
   import PeoplePicker from './PeoplePicker.svelte'
   import Pills from './Pills.svelte'
-  import type { Person } from './types.js'
+  import Switch from './Switch.svelte'
+  import type { AudienceChoice, Person } from './types.js'
 
   type Access = NonNullable<SimplePollInput['access']>
   type Results = NonNullable<SimplePollInput['results']>
@@ -17,6 +19,10 @@
   type Props = {
     input?: SimplePollInput
     people?: Person[]
+    /** IDs of the saved audiences chosen, beside the people. */
+    chosenAudiences?: string[]
+    /** The maker's saved audiences, offered for chosen people. */
+    audiences?: AudienceChoice[]
     problem?: string | null
     /** Who can vote, as offered here. An app with groups adds `group` ("Members"). Chosen people needs `suggest`. */
     who?: { value: Access; label: string }[]
@@ -32,6 +38,8 @@
   let {
     input = $bindable(),
     people = $bindable([]),
+    chosenAudiences = $bindable([]),
+    audiences = [],
     problem = $bindable(null),
     who = [
       { value: 'public', label: 'Everyone' },
@@ -85,7 +93,7 @@
       ...(days ? { closesAt: new Date(Date.now() + days * 86_400_000).toISOString() } : {}),
     }
     input = next
-    problem = simplePollProblem(next, limits) ?? (access === 'invite' && !people.length ? 'Add the people who can vote.' : null)
+    problem = simplePollProblem(next, limits) ?? (access === 'invite' && !people.length && !chosenAudiences.length ? 'Add the people who can vote.' : null)
   })
 
   function addOption() {
@@ -113,11 +121,7 @@
     {/if}
   </div>
 
-  <label class="switch">
-    <input type="checkbox" role="switch" bind:checked={multi} />
-    <span class="track" aria-hidden="true"><span class="knob"></span></span>
-    People can pick more than one
-  </label>
+  <Switch bind:checked={multi} label="People can pick more than one" />
 
   {#if offered.length > 1}
     <section>
@@ -125,6 +129,7 @@
       <Pills options={offered} bind:value={access} label="Who can vote" />
       {#if notes[access]}<p class="note">{notes[access]}</p>{/if}
       {#if access === 'invite' && suggest}
+        <AudiencePicker {audiences} bind:chosen={chosenAudiences} />
         <PeoplePicker bind:people {suggest} />
       {/if}
     </section>
@@ -203,50 +208,6 @@
     font-size: 0.9375rem;
     font-weight: 500;
     cursor: pointer;
-  }
-  .switch {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    color: var(--c-text-primary, #111);
-    font-size: 0.9375rem;
-    cursor: pointer;
-  }
-  .switch input {
-    position: absolute;
-    opacity: 0;
-    width: 1px;
-    height: 1px;
-  }
-  .track {
-    position: relative;
-    flex-shrink: 0;
-    width: 2.75rem;
-    height: 1.5rem;
-    border-radius: 9999px;
-    background: var(--c-surface-border, #d4d4d8);
-    transition: background-color 0.15s;
-  }
-  .knob {
-    position: absolute;
-    top: 0.125rem;
-    left: 0.125rem;
-    width: 1.25rem;
-    height: 1.25rem;
-    border-radius: 9999px;
-    background: var(--c-toggle-on-contrast, #fff);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-    transition: transform 0.15s;
-  }
-  .switch input:checked + .track {
-    background: var(--c-toggle-on, #22c55e);
-  }
-  .switch input:checked + .track .knob {
-    transform: translateX(1.25rem);
-  }
-  .switch input:focus-visible + .track {
-    outline: 2px solid var(--c-brand-text, #2563eb);
-    outline-offset: 2px;
   }
   section {
     display: grid;
