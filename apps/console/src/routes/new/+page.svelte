@@ -1,25 +1,30 @@
 <script lang="ts">
   import { goto } from '$app/navigation'
-  import type { SimplePollInput } from '@atpoll/lexicons'
-  import { type Person, PollEditor } from '@atpoll/svelte'
+  import { NSID, type SimplePollInput, type Survey } from '@atpoll/lexicons'
+  import { type Person, Pills, PollEditor, SurveyBuilder } from '@atpoll/svelte'
+  import { mediaFrom, post, upload } from '$lib/api.js'
   import { suggest } from '$lib/suggest.js'
 
+  let { data } = $props()
+  let kind = $state<'poll' | 'survey'>('poll')
   let input = $state<SimplePollInput>()
+  let survey = $state<Survey>({ $type: NSID.survey, kind: 'survey', title: '', pages: [{ id: 'p1', items: [] }], createdAt: '' })
   let people = $state<Person[]>([])
   let problem = $state<string | null>(null)
   let busy = $state(false)
   let error = $state('')
+  const mediaSrc = $derived(mediaFrom(data.viewer?.did ?? ''))
 
-
-  async function post() {
-    if (problem || !input || busy) return
+  async function send() {
+    if (problem || busy) return
     busy = true
     error = ''
     try {
-      const res = await fetch('/api/polls', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ input }) })
-      const body = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(body.message ?? 'We couldn’t post the poll.')
-      await goto(body.path)
+      const { path } =
+        kind === 'poll'
+          ? await post<{ path: string }>('/api/polls', { input }, 'We couldn’t post the poll.')
+          : await post<{ path: string }>('/api/surveys', { survey: $state.snapshot(survey) }, 'We couldn’t post the survey.')
+      await goto(path)
     } catch (e) {
       error = (e as Error).message
     } finally {
@@ -28,21 +33,26 @@
   }
 </script>
 
-<svelte:head><title>New poll · atpoll console</title></svelte:head>
+<svelte:head><title>New {kind} · atpoll console</title></svelte:head>
 
 <main>
-  <h1>New poll</h1>
-  <div class="card">
-    <PollEditor bind:input bind:people bind:problem {suggest} />
-  </div>
+  <h1>New {kind}</h1>
+  <Pills options={[{ value: 'poll', label: 'Poll' }, { value: 'survey', label: 'Survey' }]} label="Make a" bind:value={kind} />
+  <p class="muted lead">{kind === 'poll' ? 'One question, answered in a tap.' : 'Pages of questions of any kind, with logic.'}</p>
+  {#if kind === 'poll'}
+    <div class="card"><PollEditor bind:input bind:people bind:problem {suggest} /></div>
+  {:else}
+    <SurveyBuilder bind:survey bind:problem bind:people {suggest} onupload={upload} {mediaSrc} />
+  {/if}
   <div class="actions">
     <a class="btn ghost" href="/">Cancel</a>
-    <button class="btn" disabled={!!problem || busy} onclick={post}>{busy ? 'Posting…' : 'Post poll'}</button>
+    <button class="btn" disabled={!!problem || busy} onclick={send}>{busy ? 'Posting…' : `Post ${kind}`}</button>
   </div>
-  {#if error}<p class="error">{error}</p>{:else if problem && input?.question}<p class="muted">{problem}</p>{/if}
+  {#if error}<p class="error">{error}</p>{:else if problem}<p class="muted">{problem}</p>{/if}
 </main>
 
 <style>
+  .lead { margin: 0.5rem 0 1rem; }
   .actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
-  p { text-align: right; }
+  p:not(.lead) { text-align: right; }
 </style>

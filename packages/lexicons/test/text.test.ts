@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerText, defs, type Input, type Question } from '../src/index.js'
+import { answerText, defs, describeCondition, type Input, type Question } from '../src/index.js'
 
 const q = (input: Input): Question => ({ $type: defs('question'), id: 'q', prompt: 'Q', input })
 const opts = [{ id: 'a', label: 'Apple' }, { id: 'b', label: 'Pear' }]
@@ -20,5 +20,20 @@ describe('answerText', () => {
   })
   it('leaves an unknown type alone', () => {
     expect(answerText(q({ $type: 'com.example.x' }), { $type: 'com.example.xAnswer' })).toBeUndefined()
+  })
+})
+
+describe('describeCondition', () => {
+  const survey = {
+    title: 'S',
+    createdAt: '',
+    pages: [{ id: 'p', items: [q({ $type: defs('choice'), options: opts }), { ...q({ $type: defs('scale'), min: 1, max: 5 }), id: 'r', prompt: 'How much?' }] }],
+  }
+  it('says the logic in the survey’s words', () => {
+    expect(describeCondition(survey, { question: 'q', op: 'equals', values: ['b'] })).toBe('“Q” is “Pear”')
+    expect(describeCondition(survey, { question: 'r', op: 'between', values: ['2', '4'] })).toBe('“How much?” is between 2 and 4')
+    expect(describeCondition(survey, { all: [{ question: 'q', op: 'answered' }, { question: 'r', op: 'gt', values: ['3'] }] })).toBe(
+      '“Q” is answered and “How much?” is more than 3',
+    )
   })
 })

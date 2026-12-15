@@ -1,41 +1,24 @@
 <script lang="ts">
   import { invalidateAll } from '$app/navigation'
   import { page } from '$app/state'
-  import { type Answer, type Blob, defs, isSimplePoll, type Media } from '@atpoll/lexicons'
+  import { type Answer, defs, isSimplePoll } from '@atpoll/lexicons'
   import { Poll, Results, Survey } from '@atpoll/svelte'
+  import { mediaFrom, post, upload } from '$lib/api.js'
 
   let { data } = $props()
   const simple = $derived(isSimplePoll(data.view.record))
   const question = $derived(data.view.record.pages[0]?.items[0] as { id: string } | undefined)
   let copied = $state(false)
 
-  const reason = async (res: Response, fallback: string) => (await res.json().catch(() => ({}))).message ?? fallback
-
   async function respond(answers: Answer[], status: 'inProgress' | 'complete' | 'disqualified', page?: string) {
-    const res = await fetch('/api/respond', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ survey: data.view.uri, answers, status, page }),
-    })
-    if (!res.ok) throw new Error(await reason(res, 'We couldn’t save your answers.'))
+    await post('/api/respond', { survey: data.view.uri, answers, status, page }, 'We couldn’t save your answers.')
     await invalidateAll()
   }
 
   const onvote = (choices: string[]) =>
     respond([{ question: question?.id ?? '', value: { $type: defs('choiceAnswer'), choices } }], 'complete')
 
-  async function onupload(file: File): Promise<Blob> {
-    const res = await fetch('/api/upload', { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream' }, body: file })
-    if (!res.ok) throw new Error(await reason(res, 'We couldn’t store that file.'))
-    return res.json()
-  }
-
-  /** A survey's image, from its maker's repo. */
-  function mediaSrc(media: Media): string | undefined {
-    const ref = (media as { image?: { ref?: { $link?: string } } }).image?.ref?.$link
-    return ref ? `/blob/${data.view.did}/${ref}` : undefined
-  }
-
+  const mediaSrc = $derived(mediaFrom(data.view.did))
 
   async function copy() {
     await navigator.clipboard.writeText(page.url.href)
@@ -52,7 +35,7 @@
     {#if simple}
       <Poll view={data.view} {onvote} signedOut={!data.viewer} href="/" />
     {:else}
-      <Survey view={data.view} onsave={respond} {onupload} {mediaSrc} signedOut={!data.viewer} href="/" />
+      <Survey view={data.view} onsave={respond} onupload={upload} {mediaSrc} signedOut={!data.viewer} href="/" />
     {/if}
   </div>
   {#if !simple && data.view.results}
@@ -61,6 +44,7 @@
   <div class="tools">
     <button class="btn ghost" onclick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
     {#if data.view.viewer?.isOwner}<a class="btn ghost" href="{page.url.pathname}/manage">Responses</a>{/if}
+    {#if data.viewer?.did === data.view.did}<a class="btn ghost" href="{page.url.pathname}/edit">Edit</a>{/if}
   </div>
   <p class="muted uri">{data.view.uri}</p>
 </main>

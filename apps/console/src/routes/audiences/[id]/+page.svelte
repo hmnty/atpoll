@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation'
   import { PeoplePicker, type Person } from '@atpoll/svelte'
+  import { post, reason } from '$lib/api.js'
   import { suggest } from '$lib/suggest.js'
 
   let { data } = $props()
@@ -15,7 +16,6 @@
     message = text
     failed = bad
   }
-  const reason = async (res: Response, fallback: string) => (await res.json().catch(() => ({}))).message ?? fallback
 
   async function importList() {
     if (!link.trim()) return
@@ -35,21 +35,21 @@
   async function save() {
     busy = true
     say('')
-    const res = await fetch('/api/audiences', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id: data.audience.id, name, members: people.map((p) => p.did) }),
-    })
+    await post('/api/audiences', { id: data.audience.id, name, members: people.map((p) => p.did) }, 'We couldn’t save it.')
+      .then(() => say('Saved.'))
+      .catch((e: Error) => say(e.message, true))
     busy = false
-    say(res.ok ? 'Saved.' : await reason(res, 'We couldn’t save it.'), !res.ok)
   }
 
   async function remove() {
     if (!confirm(`Delete “${data.audience.name}”? Polls using it stop letting its people answer.`)) return
     busy = true
-    const res = await fetch('/api/audiences', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: data.audience.id }) })
-    busy = false
-    if (!res.ok) return say(await reason(res, 'We couldn’t delete it.'), true)
+    try {
+      await post('/api/audiences', { id: data.audience.id }, 'We couldn’t delete it.', 'DELETE')
+    } catch (e) {
+      busy = false
+      return say((e as Error).message, true)
+    }
     await goto('/audiences')
   }
 </script>

@@ -2,6 +2,7 @@
   import { goto, invalidateAll } from '$app/navigation'
   import { page } from '$app/state'
   import { AudiencePicker, PeoplePicker, type Person, Pills, Results } from '@atpoll/svelte'
+  import { post } from '$lib/api.js'
   import { suggest } from '$lib/suggest.js'
 
   let { data } = $props()
@@ -33,13 +34,10 @@
   async function saveAccess() {
     busy = true
     accessNote = ''
-    const res = await fetch('/api/access', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ survey: data.view.uri, dids: people.map((p) => p.did), audiences }),
-    })
+    accessNote = await post('/api/access', { survey: data.view.uri, dids: people.map((p) => p.did), audiences }, 'We couldn’t save that.')
+      .then(() => 'Saved.')
+      .catch((e: Error) => e.message)
     busy = false
-    accessNote = res.ok ? 'Saved.' : ((await res.json().catch(() => ({}))).message ?? 'We couldn’t save that.')
   }
 
   const kind = $derived(data.view.record.kind === 'poll' ? 'poll' : 'survey')
@@ -48,16 +46,14 @@
     if (ask && !confirm(ask)) return
     busy = true
     message = ''
-    const res = await fetch('/api/manage', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ survey: data.view.uri, action }),
-    })
-    busy = false
-    const body = await res.json().catch(() => ({}))
-    if (!res.ok) {
-      message = body.message ?? 'That didn’t work. Try again.'
+    let body: { href?: string }
+    try {
+      body = await post('/api/manage', { survey: data.view.uri, action })
+    } catch (e) {
+      message = (e as Error).message
       return
+    } finally {
+      busy = false
     }
     if (action === 'duplicate') return goto(`${body.href}/manage`)
     if (action === 'publish') message = 'Results published. Any app can show them now.'
