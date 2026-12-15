@@ -17,7 +17,8 @@
     "build": "npm run -s gen && tsc -b packages/lexicons packages/engine && npm -w @atpoll/svelte run build",
     "site": "node scripts/build-site.js",
     "release": "npm run check && npm test && npm run build && for d in lexicons engine svelte; do cp LICENSE packages/$d/; done && npm publish --workspaces",
-    "console": "npm run build && npm -w @atpoll/console run dev"
+    "console": "npm run build && npm -w @atpoll/console run dev",
+    "publish-lexicons": "npm run check && node scripts/publish-lexicons.js"
   },
   "devDependencies": {
     "@atproto/lexicon": "^0.7.24",
