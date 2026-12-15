@@ -1,7 +1,8 @@
 <script lang="ts">
   import { goto, invalidateAll } from '$app/navigation'
   import { page } from '$app/state'
-  import { Pills, Results } from '@atpoll/svelte'
+  import { AudiencePicker, PeoplePicker, type Person, Pills, Results } from '@atpoll/svelte'
+  import { suggest } from '$lib/suggest.js'
 
   let { data } = $props()
   const back = $derived(page.url.pathname.replace(/\/manage$/, ''))
@@ -25,6 +26,22 @@
   )
   const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
   const duration = (s: number) => (s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`)
+  let people = $derived<Person[]>(data.access?.people ?? [])
+  let audiences = $derived<string[]>(data.access?.audiences ?? [])
+  let accessNote = $state('')
+
+  async function saveAccess() {
+    busy = true
+    accessNote = ''
+    const res = await fetch('/api/access', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ survey: data.view.uri, dids: people.map((p) => p.did), audiences }),
+    })
+    busy = false
+    accessNote = res.ok ? 'Saved.' : ((await res.json().catch(() => ({}))).message ?? 'We couldn’t save that.')
+  }
+
   const kind = $derived(data.view.record.kind === 'poll' ? 'poll' : 'survey')
 
   async function act(action: 'close' | 'reopen' | 'duplicate' | 'publish', ask?: string) {
@@ -80,6 +97,18 @@
     <a class="btn ghost" href="{back}/export?format=json" download>Export JSON</a>
   </div>
   {#if message}<p class="muted" role="status">{message}</p>{/if}
+
+  {#if data.access}
+    <section class="card access">
+      <h2>Who can answer</h2>
+      <AudiencePicker audiences={data.access.choices} bind:chosen={audiences} />
+      <PeoplePicker bind:people {suggest} />
+      <div class="save">
+        {#if accessNote}<span class="muted" role="status">{accessNote}</span>{/if}
+        <button class="btn" disabled={busy} onclick={saveAccess}>Save</button>
+      </div>
+    </section>
+  {/if}
 
   <Pills
     label="Show"
@@ -139,6 +168,9 @@
   .stats dt { font-size: 0.75rem; color: var(--c-text-muted); }
   .stats dd { margin: 0; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .tools { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+  .access { display: grid; gap: 0.75rem; margin-bottom: 1rem; }
+  .access h2 { margin: 0; font-size: 1rem; }
+  .save { display: flex; justify-content: flex-end; align-items: center; gap: 0.75rem; }
   .panel { margin-top: 1rem; display: grid; gap: 1rem; }
   .rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
   .rows .card { padding: 0; }

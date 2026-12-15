@@ -1,15 +1,16 @@
 <!--
   Making a simple poll: the question, its answers, and pills for who can vote,
   when the results show and when it ends. The app binds `input` (what
-  `simplePoll` makes the record from), `people` (for chosen people) and
-  `problem` (a short line while it isn't ready, else null), and posts it
-  when it chooses.
+  `simplePoll` makes the record from), `people` and `chosenAudiences` (for
+  chosen people) and `problem` (a short line while it isn't ready, else
+  null), and posts it when it chooses.
 -->
 <script lang="ts">
   import { type SimplePollInput, type SimplePollLimits, simplePollProblem } from '@atpoll/lexicons'
+  import AudiencePicker from './AudiencePicker.svelte'
   import PeoplePicker from './PeoplePicker.svelte'
   import Pills from './Pills.svelte'
-  import type { Person } from './types.js'
+  import type { AudienceChoice, Person } from './types.js'
 
   type Access = NonNullable<SimplePollInput['access']>
   type Results = NonNullable<SimplePollInput['results']>
@@ -17,6 +18,10 @@
   type Props = {
     input?: SimplePollInput
     people?: Person[]
+    /** IDs of the saved audiences chosen, beside the people. */
+    chosenAudiences?: string[]
+    /** The maker's saved audiences, offered for chosen people. */
+    audiences?: AudienceChoice[]
     problem?: string | null
     /** Who can vote, as offered here. An app with groups adds `group` ("Members"). Chosen people needs `suggest`. */
     who?: { value: Access; label: string }[]
@@ -32,6 +37,8 @@
   let {
     input = $bindable(),
     people = $bindable([]),
+    chosenAudiences = $bindable([]),
+    audiences = [],
     problem = $bindable(null),
     who = [
       { value: 'public', label: 'Everyone' },
@@ -85,7 +92,7 @@
       ...(days ? { closesAt: new Date(Date.now() + days * 86_400_000).toISOString() } : {}),
     }
     input = next
-    problem = simplePollProblem(next, limits) ?? (access === 'invite' && !people.length ? 'Add the people who can vote.' : null)
+    problem = simplePollProblem(next, limits) ?? (access === 'invite' && !people.length && !chosenAudiences.length ? 'Add the people who can vote.' : null)
   })
 
   function addOption() {
@@ -125,6 +132,7 @@
       <Pills options={offered} bind:value={access} label="Who can vote" />
       {#if notes[access]}<p class="note">{notes[access]}</p>{/if}
       {#if access === 'invite' && suggest}
+        <AudiencePicker {audiences} bind:chosen={chosenAudiences} />
         <PeoplePicker bind:people {suggest} />
       {/if}
     </section>

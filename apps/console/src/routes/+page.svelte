@@ -18,7 +18,10 @@
   {:else}
     <div class="top">
       <h1>Your polls</h1>
-      <a class="btn" href="/new">New poll</a>
+      <div class="links">
+        <a class="btn ghost" href="/audiences">Audiences</a>
+        <a class="btn" href="/new">New poll</a>
+      </div>
     </div>
     {#if data.polls.length}
       <ul class="polls">
@@ -46,6 +49,7 @@
   .signin { display: grid; gap: 0.75rem; }
   .signin .btn { justify-self: start; }
   .top { display: flex; align-items: center; justify-content: space-between; }
+  .links { display: flex; gap: 0.5rem; }
   .polls { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
   .polls a { display: grid; gap: 0.25rem; color: inherit; text-decoration: none; }
   .polls a:hover { border-color: var(--c-text-muted); }

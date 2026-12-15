@@ -2,7 +2,7 @@ import { error, redirect } from '@sveltejs/kit'
 import { answerText, NSID, questionsOf } from '@atpoll/lexicons'
 import { EngineError } from '@atpoll/engine'
 import { engine } from '$lib/server/db.js'
-import { handles } from '$lib/server/profiles.js'
+import { profiles } from '$lib/server/profiles.js'
 import type { PageServerLoad } from './$types'
 
 export const load: PageServerLoad = async ({ params, locals }) => {
@@ -14,7 +14,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     if (e instanceof EngineError) error(403, 'Only the person who made it can see its responses.')
     throw e
   })
-  const names = await handles(report.rows.map((r) => r.did))
+  const people = await profiles(report.rows.map((r) => r.did))
   const questions = questionsOf(view.record)
 
   // Written answers, in words, from the responses that count: the tallies only say how many.
@@ -35,7 +35,19 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     return view.record.pages[i]?.title ?? `Page ${i + 1}`
   }
   const shown = view.record.settings?.resultsShown ?? 'afterAnswer'
+  const me = locals.viewer.did
+  const invite = view.record.settings?.access === 'invite' && view.did === me
+  const access = invite ? await engine.getAccess(uri, me) : undefined
+  const chosen = access ? await profiles(access.dids) : undefined
   return {
+    access:
+      access && chosen
+        ? {
+            people: access.dids.map((did) => chosen.get(did) ?? { did, handle: did }),
+            audiences: access.audiences,
+            choices: (await engine.listAudiences(me)).map((a) => ({ id: a.id, name: a.name, size: a.members.length })),
+          }
+        : undefined,
     view,
     written,
     stats: {
@@ -48,7 +60,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     },
     responses: report.rows.map((r) => ({
       did: r.did,
-      handle: names.get(r.did),
+      handle: people.get(r.did)?.handle,
       status: r.status,
       counted: r.counted,
       updatedAt: r.updatedAt,

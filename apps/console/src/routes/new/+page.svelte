@@ -2,6 +2,7 @@
   import { goto } from '$app/navigation'
   import type { SimplePollInput } from '@atpoll/lexicons'
   import { type Person, PollEditor } from '@atpoll/svelte'
+  import { suggest } from '$lib/suggest.js'
 
   let input = $state<SimplePollInput>()
   let people = $state<Person[]>([])
@@ -9,13 +10,6 @@
   let busy = $state(false)
   let error = $state('')
 
-  // Bluesky's public typeahead: anyone on the network, by handle or name.
-  async function suggest(q: string): Promise<Person[]> {
-    const res = await fetch(`https://public.api.bsky.app/xrpc/app.bsky.actor.searchActorsTypeahead?q=${encodeURIComponent(q)}&limit=8`)
-    if (!res.ok) return []
-    const { actors } = (await res.json()) as { actors: { did: string; handle: string; displayName?: string; avatar?: string }[] }
-    return actors.map((a) => ({ did: a.did, handle: a.handle, ...(a.displayName ? { displayName: a.displayName } : {}), ...(a.avatar ? { avatar: a.avatar } : {}) }))
-  }
 
   async function post() {
     if (problem || !input || busy) return
