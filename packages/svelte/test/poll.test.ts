@@ -39,6 +39,12 @@ describe('Poll', () => {
     expect(out).not.toMatch(/class="vote/)
   })
 
+  it('shows the host’s note in place of the results note', () => {
+    const out = html({ uri: 'at://x', record, state: 'open', viewer: { isOwner: false, mayAnswer: false } }, { note: 'Only members can vote' })
+    expect(out).toContain('Only members can vote')
+    expect(out).not.toContain('Results show after you vote')
+  })
+
   it('asks someone signed out to sign in', () => {
     const out = html({ uri: 'at://x', record, state: 'open' }, { signedOut: true, href: '/login' })
     expect(out).toContain('Sign in to vote')
