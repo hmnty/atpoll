@@ -17,15 +17,24 @@ copy.
 | `examples/` | One valid record per shape. Each names its collection in `$type`. |
 | `scripts/check-lexicons.js` | Validates the lexicons, their refs, and every example. |
 | `scripts/vendor/` | Copies of the outside lexicons ours refer to, for the check only. |
+| `site/pages/` | The hand-written pages of atpoll.space, in Markdown with a front matter block (`path`, `title`, `description`). |
+| `site/style.css` | The site's styles. Token names and values follow Zeens'. |
+| `scripts/build-site.js` | Builds `site/dist/`: the pages, plus a reference page for each lexicon generated from its JSON. |
 
-Planned: `engine` (the library: indexing, tallies, access checks, XRPC),
+`site/dist/` is generated: never edit it or commit it.
+
+Planned: `engine` (the library: indexing, tallies, access checks, XRPC) and
 `svelte` (respondent flow, builder and management screens as Svelte 5
-components), `site` (the static atpoll.space docs, generated from the
-lexicons). Don't add empty packages ahead of the work.
+components). Don't add empty packages ahead of the work.
 
 ## Before you finish
 
-Run `npm run check`. It must pass.
+Run `npm run check` and `npm run site`. Both must pass.
+
+- A lexicon change needs no doc change for its reference page, but check
+  that `site/pages/standard.md` still describes the rules correctly.
+- The standard's code samples must run. The response-key test vector in
+  `standard.md` must match what its code produces.
 
 ## Lexicon rules
 
