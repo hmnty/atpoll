@@ -13,7 +13,7 @@
       <input class="field" name="handle" placeholder="you.bsky.social" autocomplete="username" value={form?.handle ?? ''} />
       <button class="btn">Sign in</button>
       {#if form?.error}<p class="error">{form.error}</p>{:else if page.url.searchParams.get('signin') === 'failed'}<p class="error">Sign-in didn’t finish. Try again.</p>{/if}
-      <p class="muted">The console asks to write polls and votes to your account, nothing else.</p>
+      <p class="muted">The console asks to write polls, answers and the files people attach to your account, nothing else.</p>
     </form>
   {:else}
     <div class="top">

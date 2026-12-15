@@ -2,12 +2,11 @@
   import { invalidateAll } from '$app/navigation'
   import { page } from '$app/state'
   import { type Answer, type Blob, defs, isSimplePoll, type Media } from '@atpoll/lexicons'
-  import { Poll, Survey } from '@atpoll/svelte'
+  import { Poll, Results, Survey } from '@atpoll/svelte'
 
   let { data } = $props()
   const simple = $derived(isSimplePoll(data.view.record))
   const question = $derived(data.view.record.pages[0]?.items[0] as { id: string } | undefined)
-  let closing = $state(false)
   let copied = $state(false)
 
   const reason = async (res: Response, fallback: string) => (await res.json().catch(() => ({}))).message ?? fallback
@@ -37,13 +36,6 @@
     return ref ? `/blob/${data.view.did}/${ref}` : undefined
   }
 
-  async function close() {
-    if (!confirm(simple ? 'End this poll now? Voting stops and the results stay.' : 'End this survey now? Answers stop and the results stay.')) return
-    closing = true
-    await fetch('/api/close', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ survey: data.view.uri }) })
-    closing = false
-    await invalidateAll()
-  }
 
   async function copy() {
     await navigator.clipboard.writeText(page.url.href)
@@ -63,11 +55,12 @@
       <Survey view={data.view} onsave={respond} {onupload} {mediaSrc} signedOut={!data.viewer} href="/" />
     {/if}
   </div>
+  {#if !simple && data.view.results}
+    <div class="results card"><Results survey={data.view.record} results={data.view.results} /></div>
+  {/if}
   <div class="tools">
     <button class="btn ghost" onclick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
-    {#if data.mine && data.view.state === 'open'}
-      <button class="btn ghost" disabled={closing} onclick={close}>End {simple ? 'poll' : 'survey'} now</button>
-    {/if}
+    {#if data.view.viewer?.isOwner}<a class="btn ghost" href="{page.url.pathname}/manage">Responses</a>{/if}
   </div>
   <p class="muted uri">{data.view.uri}</p>
 </main>
@@ -75,5 +68,6 @@
 <style>
   .poll { margin: 1rem 0; }
   .tools { display: flex; gap: 0.5rem; }
+  .results { margin-bottom: 1rem; }
   .uri { word-break: break-all; margin-top: 1.5rem; }
 </style>

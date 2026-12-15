@@ -1,4 +1,5 @@
 import {
+  type Answer,
   BALLOT_KEY,
   checkResponse,
   checkSurvey,
@@ -71,6 +72,37 @@ export type SurveyView = {
 }
 
 export type IngestResult = { indexed: boolean; reason?: string }
+
+/** One person's response, as the owner reads it. */
+export type ReportRow = {
+  did: string
+  uri: string
+  status: 'inProgress' | 'complete' | 'disqualified'
+  /** In the results: complete, valid, in time, from someone allowed. */
+  counted: boolean
+  /** Their latest answers. */
+  answers: Answer[]
+  /** The page a draft stopped on. */
+  page?: string
+  startedAt: string
+  updatedAt: string
+  /** When a version first came in complete or disqualified. */
+  finishedAt?: string
+}
+
+export type Report = {
+  /** Newest first. */
+  rows: ReportRow[]
+  /** Counted in the results. */
+  total: number
+  complete: number
+  disqualified: number
+  inProgress: number
+  /** Drafts by the page they stopped on, in page order. */
+  stoppedOn: { page: string; count: number }[]
+  /** From the first draft to finishing, for people who saved a draft first. */
+  medianSeconds?: number
+}
 
 const lexicons = new Lexicons([...schemas, ...outsideSchemas] as never[])
 
@@ -390,6 +422,56 @@ export class Engine {
     }
     this.counts.delete(survey)
     return { read, withdrawn }
+  }
+
+  // ---------------------------------------------------------------- the owner's report
+
+  /**
+   * Every response to a survey, for its owner: each person's latest answers
+   * and where they got to, whether they count, and how far people get. Drafts
+   * and disqualified responses are here; they never count.
+   */
+  async report(survey: string, by: string): Promise<Report> {
+    const [row] = await this.store.getSurveys([survey])
+    if (!row || !(await this.isOwner(row, by))) throw new EngineError('NotOwner', 'Only the survey’s owner can read its responses')
+    const [responses, counted] = await Promise.all([this.store.listResponses(survey), this.count(row)])
+    const rows: ReportRow[] = []
+    for (const response of responses) {
+      if (!this.inPlace(row, response) || !response.versions.length) continue
+      const versions = [...response.versions].sort((a, b) => a.seenAt.localeCompare(b.seenAt))
+      const latest = versions.at(-1)!
+      const finished = versions.find((v) => v.record.status !== 'inProgress')
+      const status = latest.record.status as ReportRow['status']
+      rows.push({
+        did: response.did,
+        uri: response.uri,
+        status,
+        counted: counted.respondents.has(response.did),
+        answers: latest.record.answers,
+        ...(status === 'inProgress' && latest.record.page ? { page: latest.record.page } : {}),
+        startedAt: response.firstSeenAt,
+        updatedAt: latest.seenAt,
+        ...(finished ? { finishedAt: finished.seenAt } : {}),
+      })
+    }
+    rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+
+    const stopped = new Map<string, number>()
+    for (const r of rows) if (r.status === 'inProgress') stopped.set(r.page ?? '', (stopped.get(r.page ?? '') ?? 0) + 1)
+    // Time to finish only means something when a draft came first.
+    const took = rows
+      .filter((r) => r.finishedAt && r.finishedAt > r.startedAt)
+      .map((r) => (Date.parse(r.finishedAt!) - Date.parse(r.startedAt)) / 1000)
+      .sort((a, b) => a - b)
+    return {
+      rows,
+      total: counted.total,
+      complete: rows.filter((r) => r.status === 'complete').length,
+      disqualified: rows.filter((r) => r.status === 'disqualified').length,
+      inProgress: rows.filter((r) => r.status === 'inProgress').length,
+      stoppedOn: row.record.pages.filter((p) => stopped.has(p.id)).map((p) => ({ page: p.id, count: stopped.get(p.id)! })),
+      ...(took.length ? { medianSeconds: took[Math.floor(took.length / 2)]! } : {}),
+    }
   }
 
   // ---------------------------------------------------------------- who can answer

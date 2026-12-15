@@ -157,7 +157,7 @@
 <style>
   .atpoll {
     --brand: var(--c-brand, #2f6fde);
-    --brand-rgb: var(--c-brand-rgb, 47, 111, 222);
+    --brand-rgb: var(--c-brand-rgb, 47 111 222);
     --on-brand: var(--c-brand-contrast, #fff);
     --link: var(--c-brand-text, #2f6fde);
     --text: var(--c-text-primary, #111);
@@ -229,11 +229,11 @@
     position: absolute;
     inset: 0 auto 0 0;
     width: var(--share);
-    background: rgba(var(--brand-rgb), 0.16);
+    background: rgb(var(--brand-rgb) / 0.16);
     transition: width 0.3s ease;
   }
   .option.results.selected::before {
-    background: rgba(var(--brand-rgb), 0.28);
+    background: rgb(var(--brand-rgb) / 0.28);
   }
   .label,
   .count {

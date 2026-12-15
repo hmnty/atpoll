@@ -6,6 +6,8 @@ export {
   type Groups,
   type IngestResult,
   type RecordEvent,
+  type Report,
+  type ReportRow,
   type SurveyState,
   type SurveyView,
 } from './engine.js'
@@ -21,3 +23,4 @@ export {
 } from './store.js'
 export { ensureTables, postgresStore, type Queryable } from './postgres.js'
 export { isStoreOp, remoteStore, runStoreOp, type StoreOp } from './remote.js'
+export { reportCsv } from './csv.js'

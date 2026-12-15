@@ -233,10 +233,10 @@
   figcaption { color: var(--c-text-muted, #6b6b73); font-size: 0.875rem; }
   .nav { display: flex; justify-content: flex-end; gap: 0.5rem; }
   .done { margin: 0; color: var(--c-text-secondary, #3f3f46); }
-  .error { margin: 0; color: #ef4444; font-size: 0.875rem; text-align: right; }
+  .error { margin: 0; color: var(--c-danger, #c62828); font-size: 0.875rem; text-align: right; }
   .btn {
     padding: 0.5rem 1.125rem; border: 0; border-radius: 9999px; background: var(--c-brand, #4d4bd1);
-    color: #fff; font: inherit; font-weight: 500; cursor: pointer; text-decoration: none; justify-self: start;
+    color: var(--c-brand-contrast, #fff); font: inherit; font-weight: 500; cursor: pointer; text-decoration: none; justify-self: start;
   }
   .btn:disabled { opacity: 0.5; cursor: default; }
   .btn.ghost { background: transparent; color: var(--c-text-primary, #111); border: 1px solid var(--c-surface-border, #ddd); }

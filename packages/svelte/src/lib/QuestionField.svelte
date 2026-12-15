@@ -309,7 +309,7 @@
   legend { padding: 0; color: var(--c-text-primary, #111); font-weight: 600; font-size: 1.0625rem; }
   .req { color: var(--c-text-muted, #6b6b73); margin-left: 0.25rem; }
   .help { margin: 0; color: var(--c-text-muted, #6b6b73); font-size: 0.875rem; }
-  .error { margin: 0; color: #ef4444; font-size: 0.875rem; }
+  .error { margin: 0; color: var(--c-danger, #c62828); font-size: 0.875rem; }
   .media { max-width: 100%; border-radius: 0.75rem; }
   .field {
     box-sizing: border-box; width: 100%; padding: 0.625rem 0.75rem; font: inherit; font-size: 1rem;

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { defs, responseKey, simplePoll, type Survey } from '@atpoll/lexicons'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { Engine, MemoryStore, type SpaceReader } from '../src/index.js'
+import { Engine, MemoryStore, reportCsv, type SpaceReader } from '../src/index.js'
 
 const poll: Survey = JSON.parse(readFileSync(new URL('../../../examples/poll.json', import.meta.url), 'utf8'))
 
@@ -248,5 +248,33 @@ describe('a simple poll', () => {
     expect(await engine.ingest({ action: 'create', did: 'did:plc:voter', collection: 'space.atpoll.response', rkey: key, cid: CID2, record: answer })).toMatchObject({ indexed: true })
     const [view] = await engine.getSurveys([SURVEY], OWNER)
     expect(view.results?.total).toBe(1)
+  })
+})
+
+describe('the owner’s report', () => {
+  it('lists each response, counted or not, with drafts by the page they stopped on', async () => {
+    await addSurvey({ allowResume: true })
+    await vote('did:plc:a', ['a'], { status: 'inProgress' })
+    later(4)
+    await vote('did:plc:a', ['a'])
+    await vote('did:plc:b', [], { status: 'inProgress' })
+    await vote('did:plc:c', ['nope'])
+    const report = await engine.report(SURVEY, OWNER)
+    expect(report.total).toBe(1)
+    expect(report.complete).toBe(2)
+    expect(report.inProgress).toBe(1)
+    expect(report.rows.map((r) => `${r.did.slice(8)}:${r.status}:${r.counted}`).sort()).toEqual(['a:complete:true', 'b:inProgress:false', 'c:complete:false'])
+    expect(report.medianSeconds).toBe(240)
+    await expect(engine.report(SURVEY, 'did:plc:a')).rejects.toThrow('owner')
+  })
+
+  it('writes a spreadsheet in the question’s words, with formulas kept as text', async () => {
+    await addSurvey()
+    await vote('did:plc:a', ['a'])
+    const { rows } = await engine.report(SURVEY, OWNER)
+    const csv = reportCsv(poll, rows, new Map([['did:plc:a', '=cmd()']]))
+    const [head, line] = csv.trim().split('\r\n')
+    expect(head).toBe('handle,did,status,counted,started,updated,What should we shoot next month?')
+    expect(line).toMatch(/^"'=cmd\(\)",did:plc:a,complete,yes,.*,Reflections$/)
   })
 })
