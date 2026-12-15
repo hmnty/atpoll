@@ -38,14 +38,14 @@
     "access": "public"
   },
   "peerDependencies": {
-    "svelte": "^5.16.0"
+    "svelte": "^5.20.0"
   },
   "dependencies": {
     "@atpoll/lexicons": "0.1.0"
   },
   "devDependencies": {
     "@sveltejs/package": "^2.3.0",
-    "svelte": "^5.16.0",
+    "svelte": "^5.20.0",
     "svelte-check": "^4.1.0"
   }
 }

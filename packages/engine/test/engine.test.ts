@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { defs, responseKey, type Survey } from '@atpoll/lexicons'
+import { defs, responseKey, simplePoll, type Survey } from '@atpoll/lexicons'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { Engine, MemoryStore, type SpaceReader } from '../src/index.js'
 
@@ -235,5 +235,18 @@ describe('private surveys', () => {
     writers.clear()
     expect(await engine.syncBallot(SURVEY, reader)).toEqual({ read: 0, withdrawn: 1 })
     expect(await counts()).toBe('a:0 b:0 c:0')
+  })
+})
+
+describe('a simple poll', () => {
+  it('is a survey the engine takes in and counts', async () => {
+    const record = simplePoll({ question: 'Where next?', options: ['Coast', 'Hills'], access: 'group', group: GROUP }, clock)
+    expect(await engine.ingest({ action: 'create', did: OWNER, collection: 'space.atpoll.survey', rkey: '3lpoll', cid: CID, record })).toMatchObject({ indexed: true })
+    members.add('did:plc:voter')
+    const key = await responseKey(SURVEY)
+    const answer = { $type: 'space.atpoll.response', survey: { uri: SURVEY, cid: CID }, answers: [{ question: 'q1', value: { $type: defs('choiceAnswer'), choices: ['o2'] } }], status: 'complete', createdAt: clock.toISOString() }
+    expect(await engine.ingest({ action: 'create', did: 'did:plc:voter', collection: 'space.atpoll.response', rkey: key, cid: CID2, record: answer })).toMatchObject({ indexed: true })
+    const [view] = await engine.getSurveys([SURVEY], OWNER)
+    expect(view.results?.total).toBe(1)
   })
 })
