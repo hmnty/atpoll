@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { checkSurvey, defs, type SimplePollInput, simplePoll, simplePollProblem } from '../src/index.js'
+import { checkSurvey, defs, isSimplePoll, type SimplePollInput, simplePoll, simplePollProblem, type Survey } from '../src/index.js'
 
 const now = new Date('2026-12-15T12:00:00Z')
 const base: SimplePollInput = { question: 'Where next?', options: ['Coast', 'Hills', ''] }
@@ -47,5 +48,14 @@ describe('simplePoll', () => {
     expect(s.settings).toMatchObject({ access: 'group', privacy: 'public', resultsShown: 'afterAnswer', allowEdit: true, closesAt: later(3) })
     expect(s.group).toBe('did:plc:group')
     expect(s.createdAt).toBe(now.toISOString())
+  })
+})
+
+describe('isSimplePoll', () => {
+  const read = (name: string): Survey => JSON.parse(readFileSync(new URL(`../../../examples/${name}`, import.meta.url), 'utf8'))
+  it('tells a poll card’s shape from a survey’s', () => {
+    expect(isSimplePoll(simplePoll(base, now))).toBe(true)
+    expect(isSimplePoll(read('poll.json'))).toBe(true)
+    expect(isSimplePoll(read('survey.json'))).toBe(false)
   })
 })

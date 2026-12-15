@@ -4,7 +4,7 @@
  * poll editor makes. Any survey the standard allows is still valid; this is
  * only the common shape, made the same way everywhere.
  */
-import { defs, NSID, type Settings, type Survey } from './types.js'
+import { defs, isQuestion, NSID, type Settings, type Survey } from './types.js'
 
 export type SimplePollInput = {
   question: string
@@ -114,4 +114,15 @@ export function simplePoll(input: SimplePollInput, now = new Date()): Survey {
     ...(input.group ? { group: input.group } : {}),
     createdAt: now.toISOString(),
   }
+}
+
+/**
+ * Whether `survey` is one choice question on one page, which a poll card can
+ * show. Anything more needs a survey form. Not the same as `kind: 'poll'`,
+ * which only says how its maker thinks of it.
+ */
+export function isSimplePoll(survey: Survey): boolean {
+  const [page, ...more] = survey.pages
+  const [item, ...rest] = page?.items ?? []
+  return !more.length && !rest.length && !!item && isQuestion(item) && item.input.$type === defs('choice') && !item.visibleIf
 }

@@ -1,16 +1,31 @@
 /**
  * Signing in, as a loopback OAuth client: the kind atproto allows for an app
  * running on your own machine, with no client metadata to host. The console
- * asks to write polls and votes, nothing else.
+ * asks to write polls, answers, published results and the files people
+ * attach to answers, nothing else.
  */
 import { randomBytes } from 'node:crypto'
 import { NodeOAuthClient, type NodeSavedSession, type NodeSavedState } from '@atproto/oauth-client-node'
 import { kv } from './db.js'
 
 const CALLBACK = 'http://127.0.0.1:5180/oauth/callback'
-export const SCOPE = 'atproto repo:space.atpoll.survey repo:space.atpoll.response'
+export const SCOPE = 'atproto repo:space.atpoll.survey repo:space.atpoll.response repo:space.atpoll.results blob:*/*'
+
+/** One token refresh at a time per session. The console is one process, so a lock in memory is enough. */
+const held = new Map<string, Promise<unknown>>()
+async function requestLock<T>(name: string, fn: () => T | PromiseLike<T>): Promise<T> {
+  while (held.has(name)) await held.get(name)!.catch(() => {})
+  const run = Promise.resolve().then(fn)
+  held.set(name, run)
+  try {
+    return await run
+  } finally {
+    held.delete(name)
+  }
+}
 
 export const oauth = new NodeOAuthClient({
+  requestLock,
   clientMetadata: {
     client_id: `http://localhost?redirect_uri=${encodeURIComponent(CALLBACK)}&scope=${encodeURIComponent(SCOPE)}`,
     redirect_uris: [CALLBACK],
