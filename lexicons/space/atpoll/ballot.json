@@ -6,7 +6,7 @@
       "type": "space",
       "key": "tid",
       "title": "Poll answers",
-      "description": "The private answers to one survey. Its authority is the survey's owner, or the group the survey belongs to. Respondents write their own answers into it but can't read anyone else's; only the authority, and the engine it trusts, read them all. Each respondent's answers stay in their own repo, on their own PDS.",
+      "description": "The private answers to one survey. Its authority is the survey's owner, or the group the survey belongs to; only the authority, and the engine it trusts, read them all. An answer is either written by the respondent into the space from their own repo, which they keep and can withdraw, or recorded by the authority in its own repo on the respondent's behalf, after the app has checked who they are. Respondents can't read anyone else's.",
       "collections": [
         "space.atpoll.response",
         "space.atpoll.results",

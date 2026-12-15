@@ -1,5 +1,4 @@
 export {
-  type BallotMembers,
   type Counted,
   Engine,
   EngineError,

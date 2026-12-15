@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { defs, responseKey, simplePoll, type Survey } from '@atpoll/lexicons'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { type BallotMembers, Engine, MemoryStore, reportCsv, type SpaceReader, tidTime } from '../src/index.js'
+import { Engine, MemoryStore, reportCsv, type SpaceReader, tidTime } from '../src/index.js'
 
 const poll: Survey = JSON.parse(readFileSync(new URL('../../../examples/poll.json', import.meta.url), 'utf8'))
 
@@ -260,30 +260,33 @@ describe('private surveys', () => {
     expect(await counts()).toBe('a:0 b:0 c:0')
   })
 
-  it('keeps a ballot’s member list to the chosen people, only for its owner', async () => {
-    const list = new Map<string, boolean>([['did:plc:gone', true]])
-    const calls: string[] = []
-    const members: BallotMembers = {
-      list: async () => [...list].map(([did, write]) => ({ did, write })),
-      put: async (_s, ms) => {
-        calls.push(`put ${ms.length}`)
-        for (const m of ms) list.set(m.did, m.write)
-      },
-      remove: async (_s, dids) => {
-        calls.push(`remove ${dids.length}`)
-        for (const d of dids) list.delete(d)
-      },
-    }
-    expect(await engine.syncMembers(SURVEY, OWNER, members)).toEqual({ added: 1, removed: 1 })
-    expect([...list.keys()]).toEqual(['did:plc:voter'])
-    // Nothing to do the second time.
-    expect(await engine.syncMembers(SURVEY, OWNER, members)).toEqual({ added: 0, removed: 0 })
-    // A long list goes 100 at a time.
-    await engine.setAccess(SURVEY, OWNER, { dids: Array.from({ length: 150 }, (_, i) => `did:plc:p${i}`), audiences: [] })
-    calls.length = 0
-    await engine.syncMembers(SURVEY, OWNER, members)
-    expect(calls).toEqual(['put 100', 'put 50', 'remove 1'])
-    await expect(engine.syncMembers(SURVEY, 'did:plc:voter', members)).rejects.toThrow('owner')
+  it('counts an answer the ballot’s owner recorded for someone, as theirs', async () => {
+    const recorded = (by: string, rkey: string, respondent = 'did:plc:voter', space = BALLOT) =>
+      engine.ingest({
+        action: 'create',
+        did: by,
+        collection: 'space.atpoll.response',
+        rkey,
+        cid: `bafyreirec${n++}`,
+        record: { ...responseRecord(['c']), respondent },
+        space,
+      })
+    // Only the authority records for others, under the respondent's DID, and only in a ballot.
+    expect((await recorded('did:plc:stranger', 'did:plc:voter')).indexed).toBe(false)
+    expect((await recorded(OWNER, 'self')).indexed).toBe(false)
+    expect(
+      (await engine.ingest({ action: 'create', did: OWNER, collection: 'space.atpoll.response', rkey: await responseKey(SURVEY), cid: 'bafyreipub', record: { ...responseRecord(['c']), respondent: 'did:plc:voter' } })).indexed,
+    ).toBe(false)
+    expect((await recorded(OWNER, 'did:plc:voter')).indexed).toBe(true)
+    expect(await counts()).toBe('a:0 b:0 c:1')
+    const [view] = await engine.getSurveys([SURVEY], 'did:plc:voter')
+    expect(view?.viewer?.response?.record.answers).toBeDefined()
+    // Someone who wasn't chosen doesn't count, even when recorded.
+    expect((await recorded(OWNER, 'did:plc:stranger', 'did:plc:stranger')).indexed).toBe(true)
+    expect(await counts()).toBe('a:0 b:0 c:1')
+    // A ballot sync leaves recorded answers alone.
+    await engine.syncBallot(SURVEY, { listWriters: async () => [], getResponse: async () => undefined })
+    expect(await counts()).toBe('a:0 b:0 c:1')
   })
 
   it('reads the time in a revision', () => {

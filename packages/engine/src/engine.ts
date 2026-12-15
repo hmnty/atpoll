@@ -16,17 +16,6 @@ import { jsonToLex, Lexicons } from '@atproto/lexicon'
 import type { SpaceReader } from './ballot.js'
 import type { AccessList, Audience, ResponseRow, ResponseVersion, Store, SurveyRow } from './store.js'
 
-/**
- * A ballot's member list, through the owner's session: the app implements it
- * with `com.atproto.memberspace.listMembers`, `putMembers` and `removeMembers`.
- * `put` and `remove` get at most 100 at a time.
- */
-export interface BallotMembers {
-  list(space: string): Promise<{ did: string; write: boolean }[]>
-  put(space: string, members: { did: string; read: boolean; write: boolean }[]): Promise<void>
-  remove(space: string, dids: string[]): Promise<void>
-}
-
 /** A record created, updated or deleted, from the app's firehose or a ballot sync. */
 export type RecordEvent = {
   action: 'create' | 'update' | 'delete'
@@ -187,17 +176,27 @@ export class Engine {
     if (!record || !event.cid) return { indexed: false, reason: 'invalid response record' }
     const survey = record.survey.uri
 
+    let respondent = event.did
     if (event.space) {
       const ballot = await this.store.getSurveyByBallot(event.space)
       if (ballot?.uri !== survey) return { indexed: false, reason: 'response is not for this ballot’s survey' }
-      if (event.rkey !== BALLOT_KEY) return { indexed: false, reason: `a ballot response’s key is "${BALLOT_KEY}"` }
+      if (record.respondent) {
+        // Recorded by the ballot's authority for someone, in its own repo.
+        if (event.did !== authorityOf(event.space)) return { indexed: false, reason: 'only the ballot’s authority records answers for others' }
+        if (event.rkey !== record.respondent) return { indexed: false, reason: 'a recorded answer’s key is its respondent’s DID' }
+        respondent = record.respondent
+      } else if (event.rkey !== BALLOT_KEY) {
+        return { indexed: false, reason: `a ballot response’s key is "${BALLOT_KEY}"` }
+      }
+    } else if (record.respondent) {
+      return { indexed: false, reason: 'only a ballot holds answers recorded for others' }
     } else if (event.rkey !== (await responseKey(survey))) {
       return { indexed: false, reason: 'a public response’s key is fixed by its survey' }
     }
 
     this.counts.delete(survey)
     await this.store.addResponseVersion(
-      { survey, did: event.did, uri, ...(event.space ? { space: event.space } : {}) },
+      { survey, did: respondent, uri, ...(event.space ? { space: event.space } : {}) },
       { cid: event.cid, record, seenAt: this.seenAt(event) },
     )
     return { indexed: true }
@@ -443,7 +442,8 @@ export class Engine {
       }
     }
     for (const response of await this.store.listResponses(survey)) {
-      if (response.space !== space || present.has(response.did)) continue
+      // Answers the authority recorded aren't in their respondents' repos.
+      if (response.space !== space || present.has(response.did) || !response.uri.startsWith(`${space}/${response.did}/`)) continue
       await this.store.deleteResponse(response.uri)
       withdrawn++
     }
@@ -515,31 +515,6 @@ export class Engine {
     await this.store.putAccess(survey, { dids: [...new Set(access.dids)], audiences: [...new Set(access.audiences)] })
   }
 
-  /**
-   * Bring a ballot's member list in line with who may answer, for a survey whose
-   * ballot is a memberspace: everyone chosen may write, nobody else is a member,
-   * and nobody may read (the owner is the space's authority and reads anyway).
-   * Run it after choosing people. Closing changes nothing here: a late answer is
-   * recorded but never counted, and taking people off would withdraw answers
-   * they gave in time.
-   */
-  async syncMembers(survey: string, by: string, members: BallotMembers): Promise<{ added: number; removed: number }> {
-    const [row] = await this.store.getSurveys([survey])
-    if (!row || !(await this.isOwner(row, by))) throw new EngineError('NotOwner', 'Only the survey’s owner can choose who answers')
-    const space = row.record.settings?.ballot
-    if (!space || row.record.settings?.access !== 'invite') return { added: 0, removed: 0 }
-    const want = await this.invitees(survey)
-    const have = await members.list(space)
-    const writers = new Set(have.filter((m) => m.write).map((m) => m.did))
-    const add = [...want].filter((did) => !writers.has(did))
-    const drop = have.map((m) => m.did).filter((did) => !want.has(did))
-    for (let i = 0; i < add.length; i += 100) {
-      await members.put(space, add.slice(i, i + 100).map((did) => ({ did, read: false, write: true })))
-    }
-    for (let i = 0; i < drop.length; i += 100) await members.remove(space, drop.slice(i, i + 100))
-    return { added: add.length, removed: drop.length }
-  }
-
   async getAccess(survey: string, by: string): Promise<AccessList> {
     const [row] = await this.store.getSurveys([survey])
     if (!row || !(await this.isOwner(row, by))) throw new EngineError('NotOwner', 'Only the survey’s owner can see who answers')
@@ -595,3 +570,6 @@ export class EngineError extends Error {
     super(message)
   }
 }
+
+/** The DID that holds a space: the first part of `at:space/<authority>/<type>/<key>`. */
+const authorityOf = (space: string) => space.replace(/^at:space\//, '').split('/')[0]

@@ -1,15 +1,15 @@
 import { error, json } from '@sveltejs/kit'
 import { type Answer, checkResponse, NSID, responseKey } from '@atpoll/lexicons'
 import { engine } from '$lib/server/db.js'
-import { answerInBallot, BallotError } from '$lib/server/ballot.js'
+import { BallotError, OwnerAway, recordInBallot } from '$lib/server/ballot.js'
 import { write } from '$lib/server/repo.js'
 import type { RequestHandler } from './$types'
 
 type Status = 'inProgress' | 'complete' | 'disqualified'
 
 /**
- * POST { survey, answers, status, page? } — the signed-in person's answers,
- * in their own repo. A vote is a response with one answer. A draft
+ * POST { survey, answers, status, page? } — the signed-in person's answers:
+ * in their own repo, or for a private poll, recorded in its owner's ballot. A vote is a response with one answer. A draft
  * (`inProgress`) keeps `page`, where they pick up again.
  */
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -37,11 +37,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     createdAt: previous?.createdAt ?? now,
     ...(previous ? { updatedAt: now } : {}),
   }
-  // A private poll's answers go in its ballot; a public one's in the person's repo.
+  // A private poll's answers go in its ballot, recorded by its owner; a public one's in the person's repo.
   const ballot = view.record.settings?.privacy === 'private' ? view.record.settings.ballot : undefined
   if (ballot) {
-    await answerInBallot(locals.viewer.did, ballot, record).catch((e) => {
-      if (e instanceof BallotError && e.unsupported) error(400, 'Your account’s host doesn’t do private ballots yet.')
+    await recordInBallot(view.did, locals.viewer.did, ballot, record).catch((e) => {
+      if (e instanceof OwnerAway) error(503, 'This poll can’t take answers right now. Its owner needs to sign in again.')
+      if (e instanceof BallotError && e.unsupported) error(400, 'This poll’s ballot isn’t available.')
       throw e
     })
   } else {

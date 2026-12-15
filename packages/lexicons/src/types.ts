@@ -164,6 +164,8 @@ export type Answer = { question: string; value: AnswerValue }
 export type Response = {
   $type?: typeof NSID.response
   survey: StrongRef
+  /** Who answered, when the ballot's authority recorded it for them. */
+  respondent?: string
   answers: Answer[]
   status: 'inProgress' | 'complete' | 'disqualified' | (string & {})
   page?: string

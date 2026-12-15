@@ -1,11 +1,10 @@
 /**
  * Posting a poll or survey from the console. One for chosen people gets its
- * own private ballot first; then the record; then who's chosen, and the
- * ballot's member list to match.
+ * own private ballot first, then the record, then who's chosen.
  */
 import type { AccessList } from '@atpoll/engine'
 import { NSID, type Survey } from '@atpoll/lexicons'
-import { BallotError, createBallot, membersOf } from './ballot.js'
+import { BallotError, createBallot } from './ballot.js'
 import { engine } from './db.js'
 import { write } from './repo.js'
 
@@ -19,14 +18,8 @@ export async function postSurvey(did: string, record: Survey, chosen?: AccessLis
     survey = { ...record, settings: { ...record.settings, privacy: 'private', ballot } }
   }
   const { uri } = await write(did, NSID.survey, survey as unknown as Record<string, unknown>)
-  if (survey.settings?.ballot) await choose(uri, did, chosen ?? { dids: [], audiences: [] })
+  if (survey.settings?.ballot) await engine.setAccess(uri, did, chosen ?? { dids: [], audiences: [] })
   return uri
-}
-
-/** Who may answer a poll for chosen people, and its ballot's members to match. */
-export async function choose(survey: string, owner: string, chosen: AccessList): Promise<void> {
-  await engine.setAccess(survey, owner, chosen)
-  await engine.syncMembers(survey, owner, membersOf(owner))
 }
 
 /** Where a survey lives in the console. */
