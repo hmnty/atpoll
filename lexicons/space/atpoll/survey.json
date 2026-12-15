@@ -1,0 +1,75 @@
+{
+  "lexicon": 1,
+  "id": "space.atpoll.survey",
+  "description": "A poll or a survey, in its owner's repo. A poll is a survey with one page holding one question, so every app that reads surveys can show a poll.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["title", "pages", "createdAt"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "knownValues": ["poll", "survey", "quiz", "form"],
+            "default": "survey",
+            "description": "How to present it. A hint only: the pages decide what it asks."
+          },
+          "title": { "type": "string", "maxLength": 3000, "maxGraphemes": 300 },
+          "description": { "type": "string", "maxLength": 30000, "maxGraphemes": 3000 },
+          "facets": { "type": "array", "items": { "type": "ref", "ref": "app.bsky.richtext.facet" } },
+          "cover": { "type": "ref", "ref": "space.atpoll.defs#image" },
+          "pages": {
+            "type": "array",
+            "minLength": 1,
+            "maxLength": 50,
+            "items": { "type": "ref", "ref": "space.atpoll.defs#page" }
+          },
+          "settings": { "type": "ref", "ref": "#settings" },
+          "group": {
+            "type": "string",
+            "format": "did",
+            "description": "The Atmosphere group it belongs to. The group's admins can close or remove it, and in a group whose content is members-only, this record lives in that group's space."
+          },
+          "langs": { "type": "array", "maxLength": 3, "items": { "type": "string", "format": "language" } },
+          "createdAt": { "type": "string", "format": "datetime" },
+          "updatedAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "access": {
+          "type": "string",
+          "knownValues": ["public", "group", "invite"],
+          "default": "public",
+          "description": "Who may answer: anyone, the members of `group`, or people the owner chose. Who was chosen is never published: the engine that guards the ballot keeps it."
+        },
+        "privacy": {
+          "type": "string",
+          "knownValues": ["public", "private", "anonymous"],
+          "default": "public",
+          "description": "Where answers go. public: each respondent's public repo, readable by anyone. private: each respondent's repo in the ballot space, readable only by the owner (or the group's admins). anonymous: held by the engine with no link to the respondent. Spaces control access and don't encrypt, so 'private' isn't anonymous."
+        },
+        "resultsShown": {
+          "type": "string",
+          "knownValues": ["always", "afterAnswer", "afterClose", "ownerOnly"],
+          "default": "afterAnswer"
+        },
+        "opensAt": { "type": "string", "format": "datetime" },
+        "closesAt": { "type": "string", "format": "datetime" },
+        "maxResponses": { "type": "integer", "minimum": 1 },
+        "allowEdit": { "type": "boolean", "default": true, "description": "Respondents may change their answers while it's open." },
+        "allowResume": { "type": "boolean", "default": true, "description": "Partial answers are saved as people go, so they can finish later or on another device." },
+        "shuffle": { "type": "string", "knownValues": ["none", "pages", "questions"], "default": "none" },
+        "ballot": {
+          "type": "string",
+          "format": "space-ref",
+          "description": "The space.atpoll.ballot space its answers go to, when privacy is private."
+        }
+      }
+    }
+  }
+}

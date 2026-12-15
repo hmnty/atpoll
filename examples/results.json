@@ -1,0 +1,21 @@
+{
+  "$type": "space.atpoll.results",
+  "survey": {
+    "uri": "at://did:plc:exampleowneraaaaaaaaaaaa/space.atpoll.survey/3lxyzabc2222b",
+    "cid": "bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a"
+  },
+  "total": 42,
+  "questions": [
+    {
+      "question": "theme",
+      "answered": 42,
+      "options": [
+        { "key": "a", "count": 20 },
+        { "key": "b", "count": 15 },
+        { "key": "c", "count": 7 }
+      ]
+    }
+  ],
+  "final": true,
+  "updatedAt": "2027-01-05T00:00:00.000Z"
+}

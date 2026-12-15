@@ -1,0 +1,15 @@
+{
+  "$type": "space.atpoll.response",
+  "survey": {
+    "uri": "at://did:plc:exampleowneraaaaaaaaaaaa/space.atpoll.survey/3lxyzabc2222a",
+    "cid": "bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a"
+  },
+  "answers": [
+    { "question": "role", "value": { "$type": "space.atpoll.defs#choiceAnswer", "choices": ["hobby"] } },
+    { "question": "edit", "value": { "$type": "space.atpoll.defs#choiceAnswer", "choices": ["warm"] } }
+  ],
+  "status": "inProgress",
+  "page": "taste",
+  "createdAt": "2026-12-15T10:05:00.000Z",
+  "updatedAt": "2026-12-15T10:06:00.000Z"
+}

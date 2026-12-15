@@ -1,0 +1,17 @@
+{
+  "lexicon": 1,
+  "id": "space.atpoll.ballot",
+  "defs": {
+    "main": {
+      "type": "space",
+      "key": "tid",
+      "title": "Poll answers",
+      "description": "The private answers to one survey. Its authority is the survey's owner, or the group the survey belongs to. Respondents write their own answers into it but can't read anyone else's; only the authority, and the engine it trusts, read them all. Each respondent's answers stay in their own repo, on their own PDS.",
+      "collections": [
+        "space.atpoll.response",
+        "space.atpoll.results",
+        "com.atproto.space.policy"
+      ]
+    }
+  }
+}

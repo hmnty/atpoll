@@ -1,0 +1,34 @@
+{
+  "$type": "space.atpoll.survey",
+  "kind": "poll",
+  "title": "Next month's theme",
+  "pages": [
+    {
+      "id": "p1",
+      "items": [
+        {
+          "$type": "space.atpoll.defs#question",
+          "id": "theme",
+          "prompt": "What should we shoot next month?",
+          "required": true,
+          "input": {
+            "$type": "space.atpoll.defs#choice",
+            "options": [
+              { "id": "a", "label": "Reflections" },
+              { "id": "b", "label": "Night streets" },
+              { "id": "c", "label": "Hands" }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "settings": {
+    "access": "group",
+    "privacy": "public",
+    "resultsShown": "afterAnswer",
+    "closesAt": "2027-01-05T00:00:00.000Z"
+  },
+  "group": "did:plc:examplegroupaaaaaaaaaaaa",
+  "createdAt": "2026-12-15T10:00:00.000Z"
+}

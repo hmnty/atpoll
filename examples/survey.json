@@ -1,0 +1,110 @@
+{
+  "$type": "space.atpoll.survey",
+  "kind": "survey",
+  "title": "How you edit your photos",
+  "description": "Five minutes. Your answers go only to the survey's owner.",
+  "pages": [
+    {
+      "id": "about",
+      "title": "About you",
+      "items": [
+        {
+          "$type": "space.atpoll.defs#question",
+          "id": "role",
+          "prompt": "Which describes you best?",
+          "required": true,
+          "input": {
+            "$type": "space.atpoll.defs#choice",
+            "options": [
+              { "id": "hobby", "label": "I shoot for fun" },
+              { "id": "pro", "label": "I'm paid for my photos" }
+            ]
+          }
+        }
+      ],
+      "next": [
+        {
+          "when": { "question": "role", "op": "equals", "values": ["hobby"] },
+          "goto": "taste"
+        }
+      ]
+    },
+    {
+      "id": "work",
+      "title": "Your work",
+      "items": [
+        {
+          "$type": "space.atpoll.defs#question",
+          "id": "tools",
+          "prompt": "Rank the editors you use most",
+          "input": {
+            "$type": "space.atpoll.defs#ranking",
+            "options": [
+              { "id": "lr", "label": "Lightroom" },
+              { "id": "c1", "label": "Capture One" },
+              { "id": "dt", "label": "darktable" }
+            ],
+            "tally": "borda"
+          }
+        }
+      ]
+    },
+    {
+      "id": "taste",
+      "title": "Your taste",
+      "items": [
+        {
+          "$type": "space.atpoll.defs#statement",
+          "text": "Two edits of the same photo follow."
+        },
+        {
+          "$type": "space.atpoll.defs#question",
+          "id": "edit",
+          "prompt": "Which edit do you prefer?",
+          "input": {
+            "$type": "space.atpoll.defs#choice",
+            "display": "grid",
+            "options": [
+              {
+                "id": "warm",
+                "label": "Warm",
+                "media": {
+                  "$type": "space.atpoll.defs#image",
+                  "image": {
+                    "$type": "blob",
+                    "ref": { "$link": "bafkreibme22gw2h7y2h7tg2fhqotaqjucnbc24deqo72b6mkl2egezxhvy" },
+                    "mimeType": "image/jpeg",
+                    "size": 482113
+                  },
+                  "alt": "A harbour at dusk, graded warm",
+                  "aspectRatio": { "width": 3, "height": 2 }
+                }
+              },
+              { "id": "cool", "label": "Cool" }
+            ]
+          }
+        },
+        {
+          "$type": "space.atpoll.defs#question",
+          "id": "ease",
+          "prompt": "How easy is editing on your phone?",
+          "visibleIf": { "not": { "question": "role", "op": "equals", "values": ["pro"] } },
+          "input": {
+            "$type": "space.atpoll.defs#scale",
+            "min": 1,
+            "max": 5,
+            "minLabel": "Very hard",
+            "maxLabel": "Very easy"
+          }
+        }
+      ]
+    }
+  ],
+  "settings": {
+    "access": "invite",
+    "privacy": "private",
+    "resultsShown": "ownerOnly",
+    "ballot": "at:space/did:plc:exampleowneraaaaaaaaaaaa/space.atpoll.ballot/3lxyzabc2222c"
+  },
+  "createdAt": "2026-12-15T10:00:00.000Z"
+}
