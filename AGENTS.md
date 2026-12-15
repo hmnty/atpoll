@@ -20,16 +20,39 @@ copy.
 | `site/pages/` | The hand-written pages of atpoll.space, in Markdown with a front matter block (`path`, `title`, `description`). |
 | `site/style.css` | The site's styles. Token names and values follow Zeens'. |
 | `scripts/build-site.js` | Builds `site/dist/`: the pages, plus a reference page for each lexicon generated from its JSON. |
+| `packages/lexicons/` | `@atpoll/lexicons`: record types and the standard's rules (response key, survey checks, logic, validity, counting). |
+| `packages/engine/` | `@atpoll/engine`: indexing, counting, access, audiences, `checkAccess`, ballot reading. Storage (`Store`) and the record feed are the app's. |
+| `packages/svelte/` | `@atpoll/svelte`: the poll card and the locked-poll notice. |
+| `scripts/gen-schemas.js` | Generates `packages/lexicons/src/schemas.gen.ts` from `lexicons/`, so the package ships the schemas without a second copy in git. |
 
-`site/dist/` is generated: never edit it or commit it.
+Generated, never edited or committed: `site/dist/`, `packages/*/dist/`,
+`packages/lexicons/src/schemas.gen.ts`.
 
-Planned: `engine` (the library: indexing, tallies, access checks, XRPC) and
-`svelte` (respondent flow, builder and management screens as Svelte 5
-components). Don't add empty packages ahead of the work.
+Planned: the respondent flow for multi-page surveys, the builder, and the
+management screens in `svelte`; XRPC lexicons for the engine's views. Don't
+add empty packages ahead of the work.
+
+## One implementation of each rule
+
+The standard's rules (what a valid answer is, how conditions and branches
+work, how votes are counted) live only in `packages/lexicons/src`. The engine
+and the components call them; never re-implement one elsewhere, so every app
+that uses the packages counts the same way. When a rule in
+`site/pages/standard.md` changes, change its code and its test together.
+
+## Components
+
+- Theme only through CSS custom properties. The names follow Zeens'
+  tokens (`--c-brand` is a fill behind white text, `--c-brand-text` a link
+  colour); each has a neutral fallback so other apps work unstyled.
+- UI copy is short and plain, and never blames the person ("We couldn't
+  save your vote").
+- An input type a component doesn't know shows the prompt and a link to
+  answer elsewhere, never a broken form.
 
 ## Before you finish
 
-Run `npm run check` and `npm run site`. Both must pass.
+Run `npm run check`, `npm test` and `npm run site`. All must pass.
 
 - A lexicon change needs no doc change for its reference page, but check
   that `site/pages/standard.md` still describes the rules correctly.

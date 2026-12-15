@@ -1,0 +1,14 @@
+{
+  "name": "@atpoll/lexicons",
+  "version": "0.1.0",
+  "description": "space.atpoll.* record types and the one implementation of the standard's rules: response keys, survey checks, logic, answer validity and counting",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"]
+}

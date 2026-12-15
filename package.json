@@ -4,12 +4,23 @@
   "type": "module",
   "description": "Open atproto lexicons and engine for polls and surveys",
   "license": "MIT",
+  "workspaces": [
+    "packages/lexicons",
+    "packages/engine",
+    "packages/svelte"
+  ],
   "scripts": {
-    "check": "node scripts/check-lexicons.js",
+    "gen": "node scripts/gen-schemas.js",
+    "check": "npm run -s gen && node scripts/check-lexicons.js && tsc -b packages/lexicons packages/engine && npm -w @atpoll/svelte run check",
+    "test": "npm run -s gen && vitest run",
+    "build": "npm run -s gen && tsc -b packages/lexicons packages/engine && npm -w @atpoll/svelte run build",
     "site": "node scripts/build-site.js"
   },
   "devDependencies": {
     "@atproto/lexicon": "^0.7.24",
-    "marked": "^18.4.2"
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "marked": "^18.4.2",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
   }
 }
