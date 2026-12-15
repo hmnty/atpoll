@@ -9,7 +9,7 @@
 // Once published, a lexicon changes additively only (see AGENTS.md).
 
 import { readdirSync, readFileSync } from 'node:fs'
-import { resolveTxt } from 'node:dns/promises'
+import { Resolver, resolveTxt } from 'node:dns/promises'
 
 const { ATPOLL_DID: did, ATPOLL_PASSWORD: password, ATPOLL_PDS: pds } = process.env
 const go = process.argv.includes('--yes')
@@ -26,7 +26,13 @@ const docs = readdirSync(dir)
   .map((f) => JSON.parse(readFileSync(new URL(f, dir), 'utf8')))
 
 // The network finds space.atpoll.* through _lexicon.atpoll.space.
-const txt = (await resolveTxt('_lexicon.atpoll.space').catch(() => [])).map((r) => r.join(''))
+// The system's resolver first; public ones if it fails, as it can on some networks.
+const publicDns = new Resolver()
+publicDns.setServers(['1.1.1.1', '8.8.8.8'])
+const records = await resolveTxt('_lexicon.atpoll.space')
+  .catch(() => publicDns.resolveTxt('_lexicon.atpoll.space'))
+  .catch((e) => fail(`Couldn't look up _lexicon.atpoll.space: ${e.code ?? e.message}`))
+const txt = records.map((r) => r.join(''))
 if (!txt.includes(`did=${did}`)) fail(`_lexicon.atpoll.space should say did=${did}; it says ${JSON.stringify(txt)}.`)
 console.log(`✓ _lexicon.atpoll.space → ${did}`)
 
