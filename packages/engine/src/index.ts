@@ -19,3 +19,5 @@ export {
   type Store,
   type SurveyRow,
 } from './store.js'
+export { ensureTables, postgresStore, type Queryable } from './postgres.js'
+export { isStoreOp, remoteStore, runStoreOp, type StoreOp } from './remote.js'

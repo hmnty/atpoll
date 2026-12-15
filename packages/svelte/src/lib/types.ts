@@ -12,3 +12,14 @@ export type PollView = {
     response?: { record: Response; counted: boolean }
   }
 }
+
+/** Someone who can be chosen to vote. The app fills this from its own directory. */
+export type Person = {
+  did: string
+  handle: string
+  displayName?: string
+  /** An image URL the app serves (through its own image proxy, if it has one). */
+  avatar?: string
+  /** A short word beside them in suggestions, e.g. "Member". */
+  note?: string
+}

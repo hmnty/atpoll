@@ -1,3 +1,6 @@
 export { default as LockedPoll } from './LockedPoll.svelte'
+export { default as PeoplePicker } from './PeoplePicker.svelte'
+export { default as Pills } from './Pills.svelte'
 export { default as Poll } from './Poll.svelte'
-export type { PollView } from './types.js'
+export { default as PollEditor } from './PollEditor.svelte'
+export type { Person, PollView } from './types.js'

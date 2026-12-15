@@ -1,38 +1,7 @@
 /* atpoll.space. Token names and values follow Zeens' (src/app.css in lens),
    so pages read the same way: dark by default, light when the system asks. */
 
-:root {
-	color-scheme: dark;
-	--c-surface: rgb(14 15 24);
-	--c-surface-elevated: rgb(34 35 44);
-	--c-surface-muted: rgb(25 26 35);
-	--c-surface-border: rgb(50 51 60);
-	--c-hairline: #32333c;
-	--c-text-primary: rgb(248 248 251);
-	--c-text-secondary: rgb(213 214 218);
-	--c-text-muted: rgb(165 166 173);
-	/* --c-brand is a fill behind white text; --c-brand-text is for links. */
-	--c-brand: rgb(77 75 209);
-	--c-brand-text: rgb(167 175 255);
-	--c-code-bg: rgb(25 26 35);
-}
-
-@media (prefers-color-scheme: light) {
-	:root {
-		color-scheme: light;
-		--c-surface: rgb(244 244 244);
-		--c-surface-elevated: rgb(255 255 255);
-		--c-surface-muted: rgb(236 236 236);
-		--c-surface-border: rgb(224 224 224);
-		--c-hairline: #e4e4e4;
-		--c-text-primary: rgb(15 15 15);
-		--c-text-secondary: rgb(68 68 68);
-		--c-text-muted: rgb(102 102 102);
-		--c-brand: rgb(77 75 209);
-		--c-brand-text: rgb(77 75 209);
-		--c-code-bg: rgb(236 236 236);
-	}
-}
+@import url('tokens.css');
 
 * { box-sizing: border-box; }
 
