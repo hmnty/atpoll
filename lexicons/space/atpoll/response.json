@@ -1,0 +1,40 @@
+{
+  "lexicon": 1,
+  "id": "space.atpoll.response",
+  "description": "One person's answers to a survey, in their own repo. It belongs to them: deleting it withdraws the answers.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "One per person and survey, which its key ensures. In the survey's ballot space, the key is 'self'. In a public repo, it's the survey's key: the lowercase base32 (RFC 4648, no padding) of the first 16 bytes of the SHA-256 of the survey's at-uri. Answering again overwrites it. Engines ignore a response under any other key.",
+      "record": {
+        "type": "object",
+        "required": ["survey", "answers", "status", "createdAt"],
+        "properties": {
+          "survey": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef",
+            "description": "The survey, at the version that was answered."
+          },
+          "answers": {
+            "type": "array",
+            "maxLength": 1000,
+            "items": { "type": "ref", "ref": "space.atpoll.defs#answer" }
+          },
+          "status": {
+            "type": "string",
+            "knownValues": ["inProgress", "complete", "disqualified"],
+            "description": "inProgress is a saved draft, counted nowhere. Only complete responses count."
+          },
+          "page": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "For a draft: the page to resume on."
+          },
+          "createdAt": { "type": "string", "format": "datetime" },
+          "updatedAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

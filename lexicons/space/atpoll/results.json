@@ -1,0 +1,71 @@
+{
+  "lexicon": 1,
+  "id": "space.atpoll.results",
+  "description": "A survey's counts, published by its owner, so any app can show the outcome without an engine. Counts only: no written answers and no names.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "Its key is the survey's key, in the same repo. In a survey whose results only respondents or members may see, it goes in the ballot space.",
+      "record": {
+        "type": "object",
+        "required": ["survey", "total", "questions", "updatedAt"],
+        "properties": {
+          "survey": { "type": "ref", "ref": "com.atproto.repo.strongRef" },
+          "total": { "type": "integer", "minimum": 0, "description": "Complete responses." },
+          "questions": {
+            "type": "array",
+            "maxLength": 5000,
+            "items": { "type": "ref", "ref": "#questionResult" }
+          },
+          "final": { "type": "boolean", "default": false, "description": "The survey has closed and these counts won't change." },
+          "updatedAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    },
+    "questionResult": {
+      "type": "object",
+      "required": ["question", "answered"],
+      "properties": {
+        "question": { "type": "string", "maxLength": 64 },
+        "answered": { "type": "integer", "minimum": 0 },
+        "options": {
+          "type": "array",
+          "maxLength": 100,
+          "description": "Choice: votes per option. Ranking: first preferences per option.",
+          "items": { "type": "ref", "ref": "#count" }
+        },
+        "winner": { "type": "string", "maxLength": 64, "description": "Ranking: the option the question's tally method picks." },
+        "values": {
+          "type": "array",
+          "maxLength": 101,
+          "description": "Scale: answers per value.",
+          "items": { "type": "ref", "ref": "#count" }
+        },
+        "cells": {
+          "type": "array",
+          "maxLength": 1000,
+          "description": "Matrix: answers per row and column.",
+          "items": { "type": "ref", "ref": "#cellCount" }
+        }
+      }
+    },
+    "count": {
+      "type": "object",
+      "required": ["key", "count"],
+      "properties": {
+        "key": { "type": "string", "maxLength": 64, "description": "An option ID, or a scale value as a string." },
+        "count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "cellCount": {
+      "type": "object",
+      "required": ["row", "column", "count"],
+      "properties": {
+        "row": { "type": "string", "maxLength": 64 },
+        "column": { "type": "string", "maxLength": 64 },
+        "count": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}
