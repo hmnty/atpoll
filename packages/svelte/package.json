@@ -4,6 +4,20 @@
   "description": "Svelte 5 components for atpoll: the poll card and the locked-poll notice, themed through CSS custom properties",
   "license": "MIT",
   "type": "module",
+  "keywords": [
+    "atproto",
+    "bluesky",
+    "polls",
+    "surveys",
+    "lexicon"
+  ],
+  "homepage": "https://atpoll.space",
+  "bugs": "https://github.com/hmnty/atpoll/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hmnty/atpoll.git",
+    "directory": "packages/svelte"
+  },
   "svelte": "./dist/index.js",
   "exports": {
     ".": {
@@ -11,10 +25,17 @@
       "svelte": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "svelte-package -i src/lib -o dist",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "peerDependencies": {
     "svelte": "^5.16.0"

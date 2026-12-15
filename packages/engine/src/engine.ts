@@ -184,14 +184,25 @@ export class Engine {
 
   /** Whether a person is among those `settings.access` lets answer. */
   async isAllowed(row: SurveyRow, did: string): Promise<boolean> {
+    return (await this.allowedCheck(row))(did)
+  }
+
+  /**
+   * A check of who may answer, with what it needs read once: an `invite`
+   * survey's list is read here, not per person, so counting reads it once.
+   */
+  private async allowedCheck(row: SurveyRow): Promise<(did: string) => Promise<boolean>> {
     const access = row.record.settings?.access ?? 'public'
-    if (access === 'public') return true
+    if (access === 'public') return async () => true
     if (access === 'group') {
       const group = row.record.group
-      return Boolean(group && (await this.groups?.isMember(group, did)))
+      return async (did) => Boolean(group && (await this.groups?.isMember(group, did)))
     }
-    if (access === 'invite') return (await this.invitees(row.uri)).has(did)
-    return false
+    if (access === 'invite') {
+      const invitees = await this.invitees(row.uri)
+      return async (did) => invitees.has(did)
+    }
+    return async () => false
   }
 
   /** Everyone an `invite` survey lets answer: its people and its audiences' members. */
@@ -222,12 +233,17 @@ export class Engine {
 
     const settings = row.record.settings ?? {}
     const counted: { did: string; firstSeenAt: string; answers: Map<string, never> }[] = []
+    const [responses, versions, allowed] = await Promise.all([
+      this.store.listResponses(row.uri),
+      this.store.getSurveyVersions(row.uri),
+      this.allowedCheck(row),
+    ])
 
-    for (const response of await this.store.listResponses(row.uri)) {
+    for (const response of responses) {
       if (!this.inPlace(row, response)) continue
-      const answers = await this.countedVersion(row, response)
+      const answers = this.countedVersion(row, versions, response)
       if (!answers) continue
-      if (!(await this.isAllowed(row, response.did))) continue
+      if (!(await allowed(response.did))) continue
       counted.push({ did: response.did, firstSeenAt: response.firstSeenAt, answers: answers as Map<string, never> })
     }
 
@@ -249,27 +265,26 @@ export class Engine {
   }
 
   /** The answers of the version that counts for this person, if any does. */
-  private async countedVersion(row: SurveyRow, response: ResponseRow) {
+  private countedVersion(row: SurveyRow, versions: Record<string, Survey>, response: ResponseRow) {
     const { opensAt, closesAt, allowEdit = true } = row.record.settings ?? {}
     // Times compared as instants: a survey may write them with any offset.
     const opens = opensAt ? Date.parse(opensAt) : -Infinity
     const closes = closesAt ? Date.parse(closesAt) : Infinity
     const inWindow = (v: ResponseVersion) => Date.parse(v.seenAt) >= opens && Date.parse(v.seenAt) < closes
-    const versions = [...response.versions].filter(inWindow).sort((a, b) => a.seenAt.localeCompare(b.seenAt))
-    const complete = versions.filter((v) => v.record.status === 'complete')
+    const seen = response.versions.filter(inWindow).sort((a, b) => a.seenAt.localeCompare(b.seenAt))
+    const complete = seen.filter((v) => v.record.status === 'complete')
     const candidates = allowEdit ? complete.reverse() : complete.slice(0, 1)
     for (const version of candidates) {
-      const answers = await this.validAnswers(row, version.record)
+      const answers = this.validAnswers(row, versions, version.record)
       if (answers) return answers
     }
     return undefined
   }
 
   /** Check a response against the survey version it answered, or the current one. */
-  private async validAnswers(row: SurveyRow, response: Response) {
+  private validAnswers(row: SurveyRow, versions: Record<string, Survey>, response: Response) {
     const answeredCid = response.survey.cid
-    const answered =
-      answeredCid === row.cid ? row.record : await this.store.getSurveyVersion(row.uri, answeredCid)
+    const answered = answeredCid === row.cid ? row.record : versions[answeredCid]
     const checked = checkResponse(answered ?? row.record, response, answered !== undefined)
     return checked.valid ? checked.answers : undefined
   }

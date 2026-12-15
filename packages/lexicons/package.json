@@ -4,11 +4,32 @@
   "description": "space.atpoll.* record types and the one implementation of the standard's rules: response keys, survey checks, logic, answer validity and counting",
   "license": "MIT",
   "type": "module",
+  "keywords": [
+    "atproto",
+    "bluesky",
+    "polls",
+    "surveys",
+    "lexicon"
+  ],
+  "homepage": "https://atpoll.space",
+  "bugs": "https://github.com/hmnty/atpoll/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hmnty/atpoll.git",
+    "directory": "packages/lexicons"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist"]
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
 }
