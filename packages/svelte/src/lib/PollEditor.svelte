@@ -153,7 +153,7 @@
     padding: 0.625rem 0.75rem;
     border: 1px solid var(--c-input-border, #ccc);
     border-radius: 0.5rem;
-    background: var(--c-field, #fff);
+    background: var(--c-field-bg, #fff);
     color: var(--c-text-primary, #111);
     font: inherit;
     font-size: 1rem;

@@ -1,0 +1,32 @@
+{
+  "name": "@atpoll/console",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The atpoll console: make polls, vote, watch results. Run locally; not hosted.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --host 127.0.0.1 --port 5180",
+    "build": "vite build",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
+  "dependencies": {
+    "@atpoll/engine": "*",
+    "@atpoll/lexicons": "*",
+    "@atpoll/svelte": "*",
+    "@atproto/oauth-client-node": "^0.5.22",
+    "@electric-sql/pglite": "^0.6.3"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "^5.5.8",
+    "@sveltejs/kit": "^2.70.4",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "^22.20.8",
+    "svelte": "^5.53.6",
+    "svelte-check": "^4.3.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.3"
+  },
+  "engines": {
+    "node": ">=22.19"
+  }
+}

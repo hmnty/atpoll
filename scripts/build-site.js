@@ -202,4 +202,5 @@ for (const lex of lexicons) {
 }
 write('404.html', page({ path: '/404', title: 'Not found', description: 'This page does not exist.', body: '<h1>Not found</h1><p>This page doesn’t exist. <a href="/">Go to the start</a>.</p>' }));
 copyFileSync(join(root, 'site/style.css'), join(out, 'style.css'));
+copyFileSync(join(root, 'site/tokens.css'), join(out, 'tokens.css'));
 console.log(`✓ Built site/dist: ${readdirSync(join(root, 'site/pages')).length} pages, ${lexicons.length} lexicons.`);

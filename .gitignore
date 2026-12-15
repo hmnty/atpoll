@@ -2,7 +2,9 @@ node_modules/
 .DS_Store
 site/dist/
 packages/*/dist/
-packages/svelte/.svelte-kit/
 *.tsbuildinfo
 packages/lexicons/src/schemas.gen.ts
 packages/*/LICENSE
+apps/console/.data/
+apps/console/build/
+.svelte-kit/

@@ -1,0 +1,60 @@
+@import '../../../site/tokens.css';
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--c-surface);
+  color: var(--c-text-primary);
+  font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+a { color: var(--c-brand-text); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+}
+
+h1 { font-size: 1.5rem; margin: 0 0 1rem; }
+
+.card {
+  background: var(--c-surface-elevated);
+  border: 1px solid var(--c-surface-border);
+  border-radius: 1rem;
+  padding: 1.25rem;
+}
+
+.btn {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--c-brand);
+  color: #fff;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.ghost {
+  background: transparent;
+  color: var(--c-text-primary);
+  border: 1px solid var(--c-surface-border);
+}
+
+.field {
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--c-input-border);
+  border-radius: 0.5rem;
+  background: var(--c-field-bg);
+  color: var(--c-text-primary);
+  font: inherit;
+}
+.field:focus { outline: none; border-color: var(--c-brand-text); }
+
+.muted { color: var(--c-text-muted); font-size: 0.875rem; }
+.error { color: #f87171; font-size: 0.875rem; }

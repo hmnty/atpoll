@@ -18,19 +18,26 @@ copy.
 | `scripts/check-lexicons.js` | Validates the lexicons, their refs, and every example. |
 | `scripts/vendor/` | Copies of the outside lexicons ours refer to, for the check only. |
 | `site/pages/` | The hand-written pages of atpoll.space, in Markdown with a front matter block (`path`, `title`, `description`). |
-| `site/style.css` | The site's styles. Token names and values follow Zeens'. |
+| `site/tokens.css` | Zeens' tokens, by name and value. The site, the console and the components all read them. |
+| `site/style.css` | The site's styles. |
 | `scripts/build-site.js` | Builds `site/dist/`: the pages, plus a reference page for each lexicon generated from its JSON. |
 | `packages/lexicons/` | `@atpoll/lexicons`: record types and the standard's rules (response key, survey checks, logic, validity, counting). |
-| `packages/engine/` | `@atpoll/engine`: indexing, counting, access, audiences, `checkAccess`, ballot reading. Storage (`Store`) and the record feed are the app's. |
-| `packages/svelte/` | `@atpoll/svelte`: the poll card and the locked-poll notice. |
+| `packages/engine/` | `@atpoll/engine`: indexing, counting, access, audiences, `checkAccess`, ballot reading. Storage (`Store`) and the record feed are the app's; `postgresStore` and `remoteStore` are ready-made ones. |
+| `packages/svelte/` | `@atpoll/svelte`: the poll card, the locked-poll notice, the poll editor, the people picker and pills. |
+| `apps/console/` | The console: a SvelteKit app run locally (`npm run console`, Node 22.19 or later) against PGlite in `apps/console/.data/`. Where each feature is built and tried before apps use it. Not published, not hosted. |
+| `ROADMAP.md` | What's built next, in order. |
 | `scripts/gen-schemas.js` | Generates `packages/lexicons/src/schemas.gen.ts` from `lexicons/`, so the package ships the schemas without a second copy in git. |
 
 Generated, never edited or committed: `site/dist/`, `packages/*/dist/`,
 `packages/lexicons/src/schemas.gen.ts`.
 
-Planned: the respondent flow for multi-page surveys, the builder, and the
-management screens in `svelte`; XRPC lexicons for the engine's views. Don't
+Planned (ROADMAP.md): private ballots, audiences, results and export, the
+builder for multi-page surveys; XRPC lexicons for the engine's views. Don't
 add empty packages ahead of the work.
+
+**A feature is built here first:** in the packages, and as a screen in the
+console. Apps then use the same components, so they do the same things the
+same way.
 
 ## One implementation of each rule
 

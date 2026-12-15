@@ -7,7 +7,8 @@
   "workspaces": [
     "packages/lexicons",
     "packages/engine",
-    "packages/svelte"
+    "packages/svelte",
+    "apps/console"
   ],
   "scripts": {
     "gen": "node scripts/gen-schemas.js",
@@ -15,7 +16,8 @@
     "test": "npm run -s gen && vitest run",
     "build": "npm run -s gen && tsc -b packages/lexicons packages/engine && npm -w @atpoll/svelte run build",
     "site": "node scripts/build-site.js",
-    "release": "npm run check && npm test && npm run build && for d in lexicons engine svelte; do cp LICENSE packages/$d/; done && npm publish --workspaces"
+    "release": "npm run check && npm test && npm run build && for d in lexicons engine svelte; do cp LICENSE packages/$d/; done && npm publish --workspaces",
+    "console": "npm run build && npm -w @atpoll/console run dev"
   },
   "devDependencies": {
     "@atproto/lexicon": "^0.7.24",
