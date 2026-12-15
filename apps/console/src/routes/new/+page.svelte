@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { goto } from '$app/navigation'
   import { NSID, type SimplePollInput, type Survey } from '@atpoll/lexicons'
   import { type Person, Pills, PollEditor, SurveyBuilder } from '@atpoll/svelte'
@@ -18,8 +19,31 @@
 
   const chosen = () => ({ dids: people.map((p) => p.did), audiences: chosenAudiences })
 
+  // A poll for chosen people needs a private ballot, which Bluesky asks about once.
+  const DRAFT = 'atpoll-new-draft'
+  let asking = $state(false)
+  let restored = $state(0)
+  const forChosen = () => (kind === 'poll' ? input?.access : survey.settings?.access) === 'invite'
+
+  function allowBallots() {
+    sessionStorage.setItem(DRAFT, JSON.stringify($state.snapshot({ kind, input, survey, people, chosenAudiences })))
+    location.href = '/oauth/ballots?return=/new'
+  }
+
+  onMount(() => {
+    const saved = sessionStorage.getItem(DRAFT)
+    if (!saved) return
+    sessionStorage.removeItem(DRAFT)
+    ;({ kind, input, survey, people, chosenAudiences } = JSON.parse(saved))
+    restored++
+  })
+
   async function send() {
     if (problem || busy) return
+    if (forChosen() && !data.ballots) {
+      asking = true
+      return
+    }
     busy = true
     error = ''
     try {
@@ -42,15 +66,27 @@
   <h1>New {kind}</h1>
   <Pills options={[{ value: 'poll', label: 'Poll' }, { value: 'survey', label: 'Survey' }]} label="Make a" bind:value={kind} />
   <p class="muted lead">{kind === 'poll' ? 'One question, answered in a tap.' : 'Pages of questions of any kind, with logic.'}</p>
-  {#if kind === 'poll'}
-    <div class="card"><PollEditor bind:input bind:people bind:chosenAudiences bind:problem {suggest} audiences={data.audiences} /></div>
+  {#key restored}
+    {#if kind === 'poll'}
+      <div class="card"><PollEditor bind:input bind:people bind:chosenAudiences bind:problem {suggest} audiences={data.audiences} /></div>
+    {:else}
+      <SurveyBuilder bind:survey bind:problem bind:people bind:chosenAudiences {suggest} audiences={data.audiences} onupload={upload} {mediaSrc} />
+    {/if}
+  {/key}
+  {#if asking}
+    <div class="card ask">
+      <p>Answers to a {kind} for chosen people go in a private ballot in your account. Bluesky asks you to allow that once, with a warning, as it does for any app that keeps spaces in your account.</p>
+      <div class="actions">
+        <button class="btn ghost" onclick={() => (asking = false)}>Not now</button>
+        <button class="btn" onclick={allowBallots}>Continue to Bluesky</button>
+      </div>
+    </div>
   {:else}
-    <SurveyBuilder bind:survey bind:problem bind:people bind:chosenAudiences {suggest} audiences={data.audiences} onupload={upload} {mediaSrc} />
+    <div class="actions">
+      <a class="btn ghost" href="/">Cancel</a>
+      <button class="btn" disabled={!!problem || busy} onclick={send}>{busy ? 'Posting…' : `Post ${kind}`}</button>
+    </div>
   {/if}
-  <div class="actions">
-    <a class="btn ghost" href="/">Cancel</a>
-    <button class="btn" disabled={!!problem || busy} onclick={send}>{busy ? 'Posting…' : `Post ${kind}`}</button>
-  </div>
   {#if error}<p class="error">{error}</p>{:else if problem}<p class="muted">{problem}</p>{/if}
 </main>
 
@@ -58,4 +94,6 @@
   .lead { margin: 0.5rem 0 1rem; }
   .actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
   p:not(.lead) { text-align: right; }
+  .ask { margin-top: 1rem; }
+  .ask p { text-align: left; margin: 0; }
 </style>
