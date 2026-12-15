@@ -45,6 +45,7 @@ Apps build the engine into themselves; there's no hosted service.
 ```sh
 npm install
 npm run check   # validates the lexicons and every example
+npm run site    # builds atpoll.space into site/dist
 ```
 
 See [AGENTS.md](AGENTS.md) for the rules on changing lexicons.

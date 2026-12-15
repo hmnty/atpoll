@@ -5,9 +5,11 @@
   "description": "Open atproto lexicons and engine for polls and surveys",
   "license": "MIT",
   "scripts": {
-    "check": "node scripts/check-lexicons.js"
+    "check": "node scripts/check-lexicons.js",
+    "site": "node scripts/build-site.js"
   },
   "devDependencies": {
-    "@atproto/lexicon": "^0.7.24"
+    "@atproto/lexicon": "^0.7.24",
+    "marked": "^18.4.2"
   }
 }
